@@ -267,48 +267,4 @@ class KunjunganBalitaService
             throw $e;
         }
     }
-
-    /**
-     * Handle Kunjungan Rumah Logic
-     */
-    public function kunjunganRumah(KunjunganBalita $kunjungan, array $data, $user): array
-    {
-        if ($kunjungan->status_pelayanan !== 'mangkir') {
-            throw new \Exception('Data ini bukan mangkir. Tidak bisa dilakukan sweeping.', 422);
-        }
-
-        DB::beginTransaction();
-        try {
-            $kunjungan->tgl_kunjungan = Carbon::today(); 
-            $kunjungan->berat = $data['berat'];
-            $kunjungan->tinggi = $data['tinggi'];
-            $kunjungan->cara_ukur = $data['cara_ukur'];
-            $kunjungan->jenis_kunjungan = 'kunjungan_rumah';
-            $kunjungan->status_pelayanan = 'selesai';
-            $kunjungan->kader_pengukur_id = $user->id;
-
-            $umurBulan = ZScoreCalculator::calculateAgeInMonths($kunjungan->balita->tgl_lahir, $kunjungan->tgl_kunjungan);
-            $jk = $kunjungan->balita->jenis_kelamin;
-
-            $bbu = ZScoreCalculator::calculateBBU($umurBulan, $jk, $data['berat']);
-            $kunjungan->z_score_bb_u = $bbu['z_score'];
-            $kunjungan->status_gizi_bb_u = $bbu['status'];
-
-            $tbu = ZScoreCalculator::calculateTBU($umurBulan, $jk, $data['tinggi'], $data['cara_ukur']);
-            $kunjungan->z_score_tb_u = $tbu['z_score'];
-            $kunjungan->status_gizi_tb_u = $tbu['status'];
-
-            $bbtb = ZScoreCalculator::calculateBBTB($umurBulan, $jk, $data['tinggi'], $data['berat'], $data['cara_ukur']);
-            $kunjungan->z_score_bb_tb = $bbtb['z_score'];
-            $kunjungan->status_gizi_bb_tb = $bbtb['status'];
-
-            $kunjungan->save();
-            DB::commit();
-
-            return ['data' => $kunjungan, 'message' => 'Kunjungan rumah berhasil dicatat.'];
-        } catch (\Exception $e) {
-            DB::rollBack();
-            throw $e;
-        }
-    }
 }
