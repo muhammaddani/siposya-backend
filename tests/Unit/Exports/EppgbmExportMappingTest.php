@@ -49,6 +49,25 @@ class EppgbmExportMappingTest extends TestCase
         $this->assertSame('2026-10-01', $row[2]);
     }
 
+    public function test_vit_a_nifas_kosong_jika_tidak_diisi_sama_seperti_balita()
+    {
+        $kehamilan = (new Kehamilan)->forceFill(['status' => 'selesai', 'tanggal_selesai' => '2026-09-20']);
+        $kehamilan->setRelation('ibu', $this->ibu());
+        $buatKunjungan = function ($vitA) use ($kehamilan) {
+            $k = (new KunjunganNifas)->forceFill(['tanggal_kunjungan' => '2026-10-01', 'pemberian_vit_a' => $vitA]);
+            $k->setRelation('kehamilan', $kehamilan);
+
+            return $k;
+        };
+
+        $kolomVitA = array_search('diberikan_vit_a', (new NifasPncExport(10, 2026))->headings(), true);
+        $export = new NifasPncExport(10, 2026);
+
+        $this->assertSame('', $export->map($buatKunjungan(null))[$kolomVitA]);
+        $this->assertSame('1', $export->map($buatKunjungan(true))[$kolomVitA]);
+        $this->assertSame('0', $export->map($buatKunjungan(false))[$kolomVitA]);
+    }
+
     public function test_identitas_bumil_tanpa_apostrof_dan_tanggal_lahir_y_m_d()
     {
         $ibu = $this->ibu();

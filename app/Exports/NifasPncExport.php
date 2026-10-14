@@ -146,7 +146,7 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             '', // tangan_bengkak
             '', // diberikan_ttd
             '', // diberikan_mms
-            $kunjungan->pemberian_vit_a ? 1 : 0, // diberikan_vit_a
+            $kunjungan->pemberian_vit_a === null ? '' : ($kunjungan->pemberian_vit_a ? '1' : '0'), // diberikan_vit_a: sama dengan vita balita (kosong jika tidak diisi)
             '', // dicatat_buku_kia: dikosongkan (menunggu input riil)
             '', // terapi_tindakan: dikosongkan (KB tidak otomatis masuk terapi/tindakan medis)
             '', // dirujuk
