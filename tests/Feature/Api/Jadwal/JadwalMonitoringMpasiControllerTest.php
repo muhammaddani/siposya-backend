@@ -27,7 +27,7 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         
         $this->jadwalPosyandu = JadwalPosyandu::create([
             'posyandu_id' => $this->posyandu->id,
-            'tanggal_sesi' => now()->addDays(5)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(5),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
@@ -223,7 +223,7 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         // Jadwal Posyandu 2 untuk jadwal MPASI 2
         $jadwalPosyandu2 = JadwalPosyandu::create([
             'posyandu_id' => $this->posyandu->id,
-            'tanggal_sesi' => now()->addDays(20)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(20),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
@@ -267,7 +267,7 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         // Buat sesi posyandu kedua di bulan yang masih dalam 1 triwulan yang sama
         $jadwalPosyanduKedua = JadwalPosyandu::create([
             'posyandu_id' => $this->posyandu->id,
-            'tanggal_sesi' => now()->addDays(10)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(10),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
@@ -281,5 +281,65 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         $response = $this->actingAs($this->koorGizi, 'sanctum')->postJson('/api/v1/jadwal-mpasi', $payload);
         $response->assertStatus(422);
         $this->assertStringContainsString('sudah memiliki jadwal MPASI di Triwulan', $response->json('message'));
+    }
+
+    private function jadwalPosyanduBulanBukanMonitoring(string $statusAcc = 'disetujui'): JadwalPosyandu
+    {
+        // Bulan pertama triwulan berikutnya (Jan/Apr/Jul/Okt): bukan bulan monitoring MPASI.
+        return JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => now()->startOfQuarter()->addQuarter()->addDays(4)->format('Y-m-d'),
+            'status_acc' => $statusAcc,
+            'status' => 'terjadwal',
+        ]);
+    }
+
+    public function test_store_jadwal_mpasi_ditolak_di_luar_bulan_maret_juni_september_desember()
+    {
+        $jadwalInduk = $this->jadwalPosyanduBulanBukanMonitoring();
+
+        $response = $this->actingAs($this->koorGizi, 'sanctum')->postJson('/api/v1/jadwal-mpasi', [
+            'jadwal_posyandu_id' => $jadwalInduk->id,
+            'petugas' => [$this->petugasGizi->id],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('Maret, Juni, September, atau Desember', $response->json('message'));
+    }
+
+    public function test_approve_jadwal_mpasi_ditolak_jika_jadwal_induk_bukan_bulan_monitoring()
+    {
+        $jadwalInduk = $this->jadwalPosyanduBulanBukanMonitoring();
+        $jadwalMpasi = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $jadwalInduk->id, 'status_acc' => 'menunggu']);
+        $jadwalMpasi->petugas()->attach($this->petugasGizi->id);
+
+        $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+             ->patchJson('/api/v1/jadwal-mpasi/' . $jadwalMpasi->id . '/approve', ['status_acc' => 'disetujui'])
+             ->assertStatus(422);
+
+        $this->assertDatabaseHas('jadwal_monitoring_mpasis', ['id' => $jadwalMpasi->id, 'status_acc' => 'menunggu']);
+    }
+
+    public function test_jadwal_induk_yang_punya_jadwal_mpasi_tidak_bisa_dipindah_ke_bulan_bukan_monitoring()
+    {
+        $koorImunisasi = User::factory()->create(['role' => 'koordinator_imunisasi']);
+        $jadwalInduk = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(10),
+            'status_acc' => 'menunggu',
+            'status' => 'terjadwal',
+        ]);
+        JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $jadwalInduk->id, 'status_acc' => 'menunggu']);
+
+        $tanggalBaru = now()->startOfQuarter()->addQuarter()->addDays(9)->format('Y-m-d');
+
+        $response = $this->actingAs($koorImunisasi, 'sanctum')->putJson('/api/v1/jadwal-posyandu/' . $jadwalInduk->id, [
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => $tanggalBaru,
+            'petugas' => [],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('jadwal MPASI', $response->json('message'));
     }
 }

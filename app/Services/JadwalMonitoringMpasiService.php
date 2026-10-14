@@ -46,6 +46,8 @@ class JadwalMonitoringMpasiService
             throw new \Exception('Tidak dapat membuat jadwal MPASI pada jadwal Posyandu yang tanggalnya sudah lewat.', 422);
         }
 
+        JadwalMonitoringMpasi::pastikanBulanMonitoring($jadwalPosyandu->tanggal_sesi, 'Jadwal Posyandu yang dipilih bukan bulan monitoring.');
+
         $tanggal = $jadwalPosyandu->tanggal_sesi;
 
         $parsedTanggal = Carbon::parse($tanggal);
@@ -144,6 +146,9 @@ class JadwalMonitoringMpasiService
             if ($jadwal->jadwalPosyandu->status_acc === 'ditolak') {
                 throw new \Exception('Tidak dapat menyetujui Jadwal MPASI karena Jadwal Induk Posyandu ditolak.', 422);
             }
+
+            // Tanggal jadwal induk bisa berubah setelah jadwal MPASI dibuat.
+            JadwalMonitoringMpasi::pastikanBulanMonitoring($jadwal->jadwalPosyandu->tanggal_sesi, 'Tanggal Jadwal Induk Posyandu bukan bulan monitoring.');
 
             $tanggal = Carbon::parse($jadwal->jadwalPosyandu->tanggal_sesi);
             $startOfQuarter = $tanggal->copy()->startOfQuarter()->format('Y-m-d');

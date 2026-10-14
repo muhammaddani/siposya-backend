@@ -163,6 +163,10 @@ class JadwalPosyanduService
             $tanggalBerubah = true;
         }
 
+        if ($tanggalBerubah && $jadwal->jadwalMonitoringMpasi) {
+            JadwalMonitoringMpasi::pastikanBulanMonitoring($tanggal, 'Jadwal ini sudah memiliki jadwal MPASI. Hapus jadwal MPASI terlebih dahulu atau pilih tanggal lain.');
+        }
+
         $jadwal->update([
             'posyandu_id' => $posyanduId,
             'tanggal_sesi' => $tanggal,

@@ -31,7 +31,7 @@ class JadwalMonitoringMpasiServiceTest extends TestCase
 
         $jadwalPosyandu = JadwalPosyandu::create([
             'posyandu_id' => $posyandu->id,
-            'tanggal_sesi' => Carbon::now()->addDays(5)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(5),
             'status_acc' => 'disetujui',
             'status' => 'selesai',
             'created_by' => 1,
@@ -79,7 +79,7 @@ class JadwalMonitoringMpasiServiceTest extends TestCase
 
         $jadwalPosyandu1 = JadwalPosyandu::create([
             'posyandu_id' => $posyandu->id,
-            'tanggal_sesi' => Carbon::now()->addDays(5)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(5),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
@@ -87,7 +87,7 @@ class JadwalMonitoringMpasiServiceTest extends TestCase
 
         $jadwalPosyandu2 = JadwalPosyandu::create([
             'posyandu_id' => $posyandu->id,
-            'tanggal_sesi' => Carbon::now()->addDays(15)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(15),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
@@ -118,7 +118,7 @@ class JadwalMonitoringMpasiServiceTest extends TestCase
 
         $jadwalPosyandu = JadwalPosyandu::create([
             'posyandu_id' => $posyandu->id,
-            'tanggal_sesi' => Carbon::now()->addDays(5)->format('Y-m-d'),
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(5),
             'status_acc' => 'disetujui',
             'status' => 'terjadwal',
             'created_by' => 1,
