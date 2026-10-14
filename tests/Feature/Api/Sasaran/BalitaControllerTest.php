@@ -390,4 +390,34 @@ class BalitaControllerTest extends TestCase
 
         $response->assertStatus(403);
     }
+
+    public function test_restore_mutasi_menolak_balita_yang_sudah_lulus_usia()
+    {
+        $balita = Balita::factory()->create([
+            'posyandu_id' => $this->posyanduLain->id,
+            'nik' => '1301021234567820',
+            'tgl_lahir' => now()->subMonths(61)->format('Y-m-d'),
+        ]);
+        $balita->delete();
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->postJson('/api/v1/sasaran/balita/restore-mutasi', ['nik' => '1301021234567820', 'posyandu_id' => $this->posyandu->id])
+             ->assertStatus(422);
+
+        $this->assertSoftDeleted('balitas', ['id' => $balita->id]);
+    }
+
+    public function test_restore_mutasi_menyesuaikan_nagari_dengan_posyandu_tujuan()
+    {
+        $nagariLama = Nagari::factory()->create();
+        $posyanduLama = Posyandu::factory()->create(['nagari_id' => $nagariLama->id]);
+        $balita = Balita::factory()->create(['posyandu_id' => $posyanduLama->id, 'nagari_id' => $nagariLama->id, 'nik' => '1301021234567821']);
+        $balita->delete();
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->postJson('/api/v1/sasaran/balita/restore-mutasi', ['nik' => '1301021234567821', 'posyandu_id' => $this->posyandu->id])
+             ->assertStatus(200);
+
+        $this->assertDatabaseHas('balitas', ['id' => $balita->id, 'posyandu_id' => $this->posyandu->id, 'nagari_id' => $this->nagari->id, 'deleted_at' => null]);
+    }
 }

@@ -12,6 +12,7 @@ use App\Models\Posyandu;
 use App\Services\IbuHamilService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @group 4. Kelola Sasaran
@@ -102,11 +103,15 @@ class IbuHamilController extends Controller
 
         $bumil = IbuHamil::withoutGlobalScopes()->onlyTrashed()->where('nik', $request->nik)->firstOrFail();
         
-        $bumil->restore();
-        $bumil->update([
-            'posyandu_id' => $request->posyandu_id,
-            'updated_by' => auth()->id()
-        ]);
+        DB::transaction(function () use ($bumil, $request) {
+            $bumil->restore();
+            $bumil->update([
+                'posyandu_id' => $request->posyandu_id,
+                // Wilayah ikut posyandu tujuan; alamat lengkap diperbarui lewat form edit.
+                'nagari_id' => Posyandu::whereKey($request->posyandu_id)->value('nagari_id'),
+                'updated_by' => auth()->id(),
+            ]);
+        });
 
         return response()->json([
             'success' => true,

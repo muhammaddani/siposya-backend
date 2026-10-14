@@ -21,7 +21,7 @@ class BalitaFactory extends Factory
             'nomor_kk' => $this->faker->numerify('13010###########'),
             'nama_anak' => $this->faker->name(),
             'jenis_kelamin' => $this->faker->randomElement(['L', 'P']),
-            'tgl_lahir' => $this->faker->date('Y-m-d', '-3 years'),
+            'tgl_lahir' => $this->faker->dateTimeBetween('-58 months', '-1 month')->format('Y-m-d'), // umur balita realistis (1-58 bulan)
             'anak_ke' => $this->faker->numberBetween(1, 3),
             'usia_hamil' => $this->faker->numberBetween(36, 40),
             'berat_lahir' => $this->faker->randomFloat(2, 2.5, 4.0),

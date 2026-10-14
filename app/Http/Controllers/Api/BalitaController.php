@@ -7,8 +7,11 @@ use App\Http\Requests\Api\StoreBalitaRequest;
 use App\Http\Requests\Api\UpdateBalitaRequest;
 use App\Http\Resources\BalitaResource;
 use App\Models\Balita;
+use App\Models\Posyandu;
 use App\Services\BalitaService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @group 4. Kelola Sasaran
@@ -128,11 +131,23 @@ class BalitaController extends Controller
 
         $balita = Balita::withoutGlobalScopes()->onlyTrashed()->where('nik', $request->nik)->firstOrFail();
         
-        $balita->restore();
-        $balita->update([
-            'posyandu_id' => $request->posyandu_id,
-            'updated_by' => auth()->id()
-        ]);
+        // Data yang terhapus karena lulus usia balita tidak boleh diaktifkan kembali.
+        if (Carbon::parse($balita->tgl_lahir)->lte(Balita::batasLahirKelulusan())) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anak ini sudah melewati usia balita (60 bulan) sehingga tidak dapat diaktifkan kembali.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($balita, $request) {
+            $balita->restore();
+            $balita->update([
+                'posyandu_id' => $request->posyandu_id,
+                // Wilayah ikut posyandu tujuan; alamat lengkap diperbarui lewat form edit.
+                'nagari_id' => Posyandu::whereKey($request->posyandu_id)->value('nagari_id'),
+                'updated_by' => auth()->id(),
+            ]);
+        });
 
         return response()->json([
             'success' => true,
