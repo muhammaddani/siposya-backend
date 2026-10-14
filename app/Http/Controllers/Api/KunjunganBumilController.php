@@ -247,10 +247,13 @@ class KunjunganBumilController extends Controller
     public function edukasi(Request $request, $id)
     {
         $validatedData = $request->validate([
-            'edukasi' => 'boolean',
-            'mt_bumil_kek' => 'boolean',
-            'mengikuti_kelas_ibu_hamil' => 'boolean',
-            'mbg' => 'boolean',
+            // Checkbox yang selalu tampil wajib dikirim (false = tidak diberikan), agar status tidak maju
+            // dengan isian kosong (null = tidak diisi). Checkbox bersyarat umur/kondisi tetap opsional,
+            // karena FE tidak mengirimnya saat dinonaktifkan.
+            'edukasi' => 'required|boolean',
+            'mt_bumil_kek' => 'nullable|boolean', // hanya bila KEK
+            'mengikuti_kelas_ibu_hamil' => 'required|boolean',
+            'mbg' => 'required|boolean',
         ]);
 
         $kunjungan = KunjunganBumil::with(['ibuHamil', 'jadwalPosyandu'])->findOrFail($id);

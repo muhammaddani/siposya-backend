@@ -56,7 +56,7 @@ class BumilKlinisSeeder extends Seeder
         $now = Carbon::now();
         
         $totalKehamilan = mt_rand(1, 3);
-        $hphtTerbaru = $now->copy()->subMonths($usiaHamilBulanAktif);
+        $hphtTerbaru = $now->copy()->subMonthsNoOverflow($usiaHamilBulanAktif);
 
         // created_at = HPHT kehamilan pertama (mundur 2 tahun per kehamilan): riwayat keanggotaan
         // posyandu (dan S dasbor) dimulai sejak pendaftaran, sebelum kunjungan historisnya.
@@ -85,7 +85,7 @@ class BumilKlinisSeeder extends Seeder
                 'hpht' => $hphtSesi->format('Y-m-d'), 'berat_badan_sebelum_hamil' => $bAwal,
                 'lila_baseline' => $lila, 
                 'status' => ($isNifas && $isKehamilanAktif) || !$isKehamilanAktif ? 'selesai' : 'aktif',
-                'tanggal_selesai' => ($isNifas && $isKehamilanAktif) ? $now->copy()->subDays(mt_rand(15, 35))->format('Y-m-d') : (!$isKehamilanAktif ? $hphtSesi->copy()->addMonths(9)->format('Y-m-d') : null),
+                'tanggal_selesai' => ($isNifas && $isKehamilanAktif) ? $now->copy()->subDays(mt_rand(15, 35))->format('Y-m-d') : (!$isKehamilanAktif ? $hphtSesi->copy()->addMonthsNoOverflow(9)->format('Y-m-d') : null),
                 'persalinan_ke' => ($isNifas && $isKehamilanAktif) || !$isKehamilanAktif ? 1 : null, 
                 'tempat_persalinan' => ($isNifas && $isKehamilanAktif) || !$isKehamilanAktif ? 'Puskesmas' : null,
             ]);

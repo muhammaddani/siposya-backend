@@ -111,7 +111,7 @@ class KunjunganBumilControllerTest extends TestCase
             
             // Edukasi (Meja 5)
             $kunjungan->update(['status_pelayanan' => 'antri_meja_5']);
-            $response = $this->actingAs($roleUser, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjungan->id . '/edukasi', []);
+            $response = $this->actingAs($roleUser, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjungan->id . '/edukasi', ['edukasi' => true, 'mengikuti_kelas_ibu_hamil' => false, 'mbg' => false]);
             $response->assertStatus(403);
         }
     }
@@ -309,7 +309,7 @@ class KunjunganBumilControllerTest extends TestCase
             'jenis_kunjungan' => 'posyandu',
         ]);
 
-        $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjungan->id . '/edukasi', []);
+        $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjungan->id . '/edukasi', ['edukasi' => true, 'mengikuti_kelas_ibu_hamil' => false, 'mbg' => false]);
         $response->assertStatus(422)
                  ->assertJsonPath('message', 'Akses ditolak. Pasien belum melewati Langkah 4.');
     }
@@ -342,7 +342,7 @@ class KunjunganBumilControllerTest extends TestCase
         $response->assertStatus(200)->assertJsonPath('data.status_pelayanan', 'antri_meja_5');
 
         // Langkah 5: Edukasi
-        $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjunganId . '/edukasi', ['edukasi' => true]);
+        $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/bumil/' . $kunjunganId . '/edukasi', ['edukasi' => true, 'mengikuti_kelas_ibu_hamil' => false, 'mbg' => false]);
         $response->assertStatus(200)->assertJsonPath('data.status_pelayanan', 'selesai');
     }
 

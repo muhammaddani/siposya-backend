@@ -115,8 +115,9 @@ class IbuHamilService
                 'kehamilan_ke' => $data['kehamilan_ke'],
                 'jarak_tahun' => $data['jarak_tahun'] ?? null,
                 'jarak_bulan' => $data['jarak_bulan'] ?? null,
-                'berat_badan_sebelum_hamil' => $data['berat_badan_sebelum_hamil'],
-                'lila_baseline' => $data['lila_baseline'],
+                // Opsional di StoreIbuHamilRequest: key boleh tidak dikirim (sebelumnya 500).
+                'berat_badan_sebelum_hamil' => $data['berat_badan_sebelum_hamil'] ?? null,
+                'lila_baseline' => $data['lila_baseline'] ?? null,
                 'hpht' => $data['hpht_pendaftaran'],
                 'kepemilikan_buku_kia' => $data['kepemilikan_buku_kia'],
                 'status' => 'aktif',
@@ -186,15 +187,26 @@ class IbuHamilService
 
             // 2. Update Episode Kehamilan Aktif
             if ($bumil->kehamilanAktif) {
-                $bumil->kehamilanAktif->fill([
-                    'kehamilan_ke' => $data['kehamilan_ke'],
-                    'jarak_tahun' => $data['jarak_tahun'] ?? null,
-                    'jarak_bulan' => $data['jarak_bulan'] ?? null,
-                    'berat_badan_sebelum_hamil' => $data['berat_badan_sebelum_hamil'],
-                    'lila_baseline' => $data['lila_baseline'],
-                    'hpht' => $data['hpht_pendaftaran'],
-                    'kepemilikan_buku_kia' => $data['kepemilikan_buku_kia'],
-                ]);
+                // Hanya key yang dikirim yang diubah (semua opsional di UpdateIbuHamilRequest;
+                // sebelumnya key yang tidak dikirim membuat 500). Kolom NOT NULL (kehamilan_ke,
+                // hpht) tidak ditimpa null.
+                $kolomKehamilan = [
+                    'kehamilan_ke' => 'kehamilan_ke',
+                    'jarak_tahun' => 'jarak_tahun',
+                    'jarak_bulan' => 'jarak_bulan',
+                    'berat_badan_sebelum_hamil' => 'berat_badan_sebelum_hamil',
+                    'lila_baseline' => 'lila_baseline',
+                    'hpht_pendaftaran' => 'hpht',
+                    'kepemilikan_buku_kia' => 'kepemilikan_buku_kia',
+                ];
+                $wajibAda = ['kehamilan_ke', 'hpht'];
+                $perubahan = [];
+                foreach ($kolomKehamilan as $key => $kolom) {
+                    if (array_key_exists($key, $data) && ! ($data[$key] === null && in_array($kolom, $wajibAda, true))) {
+                        $perubahan[$kolom] = $data[$key];
+                    }
+                }
+                $bumil->kehamilanAktif->fill($perubahan);
 
                 if ($bumil->kehamilanAktif->isDirty()) {
                     $bumil->kehamilanAktif->updated_by = $userId;

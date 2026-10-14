@@ -53,7 +53,7 @@ class JadwalPosyanduSeeder extends Seeder
 
             // 1. Jadwal Histori 60 bulan (5 tahun) ke belakang
             for ($i = 60; $i >= 1; $i--) {
-                $tglSesi = $getJadwalDate($now->copy()->subMonths($i));
+                $tglSesi = $getJadwalDate($now->copy()->subMonthsNoOverflow($i));
                 $bulanSesi = (int) $tglSesi->format('n');
 
                 $jadwalLama = JadwalPosyandu::create([
@@ -92,7 +92,7 @@ class JadwalPosyanduSeeder extends Seeder
             }
 
             // 2. Jadwal Bulan Depan (Menunggu Persetujuan)
-            $tglSesiNextMonth = $getJadwalDate($now->copy()->addMonth());
+            $tglSesiNextMonth = $getJadwalDate($now->copy()->addMonthNoOverflow());
             $jadwalDepan = JadwalPosyandu::create([
                 'posyandu_id' => $posyandu->id,
                 'tanggal_sesi' => $tglSesiNextMonth->format('Y-m-d'),

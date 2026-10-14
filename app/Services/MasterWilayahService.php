@@ -26,10 +26,19 @@ class MasterWilayahService
 
     public function deleteNagari(int $id): void
     {
-        $nagari = Nagari::withCount('posyandus')->findOrFail($id);
+        $nagari = Nagari::findOrFail($id);
 
-        if ($nagari->posyandus_count > 0) {
-            throw new \Exception('Tidak dapat menghapus Nagari karena masih terdapat '.$nagari->posyandus_count.' Posyandu yang terhubung.', 400);
+        // Nagari dihapus permanen (tanpa soft delete), jadi semua baris yang merujuknya lewat FK
+        // harus dihitung termasuk yang sudah di-soft-delete; kalau tidak, FK gagal dan jadi 500.
+        $posyandu = Posyandu::withTrashed()->where('nagari_id', $nagari->id)->count();
+        if ($posyandu > 0) {
+            throw new \Exception('Tidak dapat menghapus Nagari karena masih terdapat '.$posyandu.' Posyandu yang terhubung (termasuk yang sudah dihapus).', 400);
+        }
+
+        $sasaran = \App\Models\Balita::withTrashed()->withoutGlobalScopes()->where('nagari_id', $nagari->id)->count()
+            + \App\Models\IbuHamil::withTrashed()->withoutGlobalScopes()->where('nagari_id', $nagari->id)->count();
+        if ($sasaran > 0) {
+            throw new \Exception('Tidak dapat menghapus Nagari karena masih dipakai sebagai domisili '.$sasaran.' data sasaran (balita/ibu hamil).', 400);
         }
 
         $nagari->delete();

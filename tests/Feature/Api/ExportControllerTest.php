@@ -37,6 +37,29 @@ class ExportControllerTest extends TestCase
     }
 
     // --- 1. UJI SEMUA ROLE YANG DILARANG (403) --- //
+    public function test_nama_file_mengikuti_nomor_format_resmi_dan_header_terbaca_lintas_origin()
+    {
+        // Penomoran resmi = route/FE (keputusan pengguna). Sebelumnya route format-3/4/5 menghasilkan
+        // file Format4/5/3, dan Content-Disposition tidak di-expose sehingga FE tidak bisa membacanya.
+        $this->posyandu1->update(['nama_posyandu' => 'Posyandu Melati']);
+        $harapan = [
+            'format-1-balita-identitas' => 'ePPGBM_Format1_BalitaIdentitas_posyandu_melati_2026-09.xlsx',
+            'format-2-balita-ukur' => 'ePPGBM_Format2_BalitaUkur_posyandu_melati_2026-09.xlsx',
+            'format-3-balita-mpasi' => 'ePPGBM_Format3_BalitaMPASI_posyandu_melati_2026-09.xlsx',
+            'format-4-bumil-identitas' => 'ePPGBM_Format4_BumilIdentitas_posyandu_melati_2026-09.xlsx',
+            'format-5-bumil-anc' => 'ePPGBM_Format5_BumilANC_posyandu_melati_2026-09.xlsx',
+            'format-6-nifas' => 'ePPGBM_Format6_IbuNifasPNC_posyandu_melati_2026-09.xlsx',
+        ];
+        foreach ($harapan as $route => $namaFile) {
+            $response = $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+                ->withHeaders(['Origin' => 'https://siposia-silk.vercel.app']) // pola *.vercel.app di config/cors.php
+                ->get("/api/v1/export/eppgbm/{$route}?bulan=9&tahun=2026&posyandu_id={$this->posyandu1->id}");
+            $response->assertStatus(200);
+            $this->assertStringContainsString($namaFile, $response->headers->get('Content-Disposition'), $route);
+            $this->assertStringContainsString('Content-Disposition', (string) $response->headers->get('Access-Control-Expose-Headers'), $route);
+        }
+    }
+
     public function test_semua_role_terlarang_gagal_ekspor_format()
     {
         $roles = [$this->admin, $this->kader, $this->nakes];

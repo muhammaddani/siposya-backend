@@ -26,7 +26,7 @@ class BalitaKlinisSeeder extends Seeder
 
             // Ambil Jadwal
             $jadwalLamaList = JadwalPosyandu::with('petugas')->where('posyandu_id', $posyandu->id)->where('status', 'selesai')->orderBy('tanggal_sesi', 'asc')->get();
-            $jadwalHariIni = JadwalPosyandu::with(['petugas', 'jadwalMonitoringMpasi.petugasGizi'])->where('posyandu_id', $posyandu->id)->where('status', 'aktif')->first();
+            $jadwalHariIni = JadwalPosyandu::with(['petugas', 'jadwalMonitoringMpasi.petugas'])->where('posyandu_id', $posyandu->id)->where('status', 'aktif')->first();
 
             // GENERATE BALITA PERSONAS
             // 1. Normal (15 Anak)
@@ -71,7 +71,7 @@ class BalitaKlinisSeeder extends Seeder
     {
         $now = Carbon::now();
         $jk = $faker->randomElement(['L', 'P']);
-        $tglLahir = $now->copy()->subMonths($umurSekarang)->format('Y-m-d');
+        $tglLahir = $now->copy()->subMonthsNoOverflow($umurSekarang)->format('Y-m-d');
 
         // created_at = tanggal lahir: riwayat keanggotaan posyandu (dan S dasbor) dimulai sejak
         // pendaftaran, jadi data demo harus terdaftar sebelum kunjungan historisnya.

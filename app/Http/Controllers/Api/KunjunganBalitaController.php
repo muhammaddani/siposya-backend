@@ -222,12 +222,15 @@ class KunjunganBalitaController extends Controller
     public function tindakan(Request $request, $id)
     {
         $validatedData = $request->validate([
-            'vit_a' => 'boolean',
-            'imunisasi' => 'boolean',
+            // Checkbox yang selalu tampil wajib dikirim (false = tidak diberikan), agar status tidak maju
+            // dengan isian kosong (null = tidak diisi). Checkbox bersyarat umur/kondisi tetap opsional,
+            // karena FE tidak mengirimnya saat dinonaktifkan.
+            'vit_a' => 'nullable|boolean',          // umur >= 6 bulan
+            'imunisasi' => 'required|boolean',
             'detail_imunisasi' => 'nullable|string|max:255',
-            'checklist_perkembangan_lengkap' => 'boolean',
-            'obat_cacing' => 'boolean',
-            'rujuk' => 'boolean',
+            'checklist_perkembangan_lengkap' => 'required|boolean',
+            'obat_cacing' => 'nullable|boolean',    // umur >= 13 bulan
+            'rujuk' => 'required|boolean',
             'catatan_kesehatan' => 'nullable|string',
         ]);
 
@@ -274,12 +277,15 @@ class KunjunganBalitaController extends Controller
     public function edukasi(Request $request, $id)
     {
         $validatedData = $request->validate([
-            'asi_eksklusif' => 'boolean',
-            'mt_pangan_lokal' => 'boolean',
-            'mpasi_mbs_prohe_sesuai' => 'boolean',
-            'mbg' => 'boolean',
-            'kelas_ibu_balita' => 'boolean',
-            'edukasi' => 'boolean',
+            // Checkbox yang selalu tampil wajib dikirim (false = tidak diberikan), agar status tidak maju
+            // dengan isian kosong (null = tidak diisi). Checkbox bersyarat umur/kondisi tetap opsional,
+            // karena FE tidak mengirimnya saat dinonaktifkan.
+            'asi_eksklusif' => 'nullable|boolean',          // umur <= 24 bulan
+            'mt_pangan_lokal' => 'required|boolean',
+            'mpasi_mbs_prohe_sesuai' => 'nullable|boolean', // umur >= 6 bulan
+            'mbg' => 'required|boolean',
+            'kelas_ibu_balita' => 'required|boolean',
+            'edukasi' => 'required|boolean',
         ]);
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);

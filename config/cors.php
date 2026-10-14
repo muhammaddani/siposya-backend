@@ -25,7 +25,8 @@ return [
 
     'allowed_headers' => ['*'],
 
-    'exposed_headers' => [],
+    // FE membaca nama file ekspor dari header ini (lintas origin, harus di-expose).
+    'exposed_headers' => ['Content-Disposition'],
 
     'max_age' => 0,
 

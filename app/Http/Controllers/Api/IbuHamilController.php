@@ -289,10 +289,9 @@ class IbuHamilController extends Controller
                 'data' => $kehamilanBaru,
             ], 201);
         } catch (\Exception $e) {
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage()
-            ], 422);
+            // Exception bisnis tetap 422 dengan pesannya; QueryException diteruskan ke handler
+            // global (500 tanpa teks SQL), bukan dikirim mentah sebagai pesan 422.
+            return $this->errorResponse($e);
         }
     }
 

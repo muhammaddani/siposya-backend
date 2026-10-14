@@ -102,7 +102,7 @@ class KunjunganBalitaControllerTest extends TestCase
             
             // Edukasi (Meja 5) - ganti status dulu
             $kunjungan->update(['status_pelayanan' => 'antri_meja_5']);
-            $response = $this->actingAs($roleUser, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/edukasi', []);
+            $response = $this->actingAs($roleUser, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/edukasi', ['mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true]);
             $response->assertStatus(403);
         }
     }
@@ -120,7 +120,7 @@ class KunjunganBalitaControllerTest extends TestCase
         // Kader dan global roles dilarang input meja 4 saat live
         $roles = array_merge([$this->kader], $this->allOtherRoles);
 
-        $payloadTindakan = ['vit_a' => true, 'imunisasi' => false];
+        $payloadTindakan = ['vit_a' => true, 'imunisasi' => false, 'checklist_perkembangan_lengkap' => false, 'rujuk' => false];
         foreach ($roles as $roleUser) {
             $response = $this->actingAs($roleUser, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', $payloadTindakan);
             $response->assertStatus(403);
@@ -142,7 +142,7 @@ class KunjunganBalitaControllerTest extends TestCase
             'jenis_kunjungan' => 'kunjungan_rumah', // <-- Kuncinya di sini
         ]);
 
-        $payload = ['vit_a' => true, 'imunisasi' => false];
+        $payload = ['vit_a' => true, 'imunisasi' => false, 'checklist_perkembangan_lengkap' => false, 'rujuk' => false];
         $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', $payload);
         $response->assertStatus(200);
     }
@@ -260,7 +260,7 @@ class KunjunganBalitaControllerTest extends TestCase
             'jenis_kunjungan' => 'posyandu',
         ]);
 
-        $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', ['vit_a' => true]);
+        $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', ['vit_a' => true, 'imunisasi' => false, 'checklist_perkembangan_lengkap' => false, 'rujuk' => false]);
         $response->assertStatus(422)
                  ->assertJsonPath('message', 'Akses ditolak. Pasien belum melewati Langkah 3.');
     }
@@ -275,7 +275,7 @@ class KunjunganBalitaControllerTest extends TestCase
             'jenis_kunjungan' => 'posyandu',
         ]);
 
-        $payload = ['edukasi' => true];
+        $payload = ['mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true];
         $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/edukasi', $payload);
         $response->assertStatus(422)
                  ->assertJsonPath('message', 'Akses ditolak. Pasien belum melewati Langkah 4.');
@@ -285,6 +285,32 @@ class KunjunganBalitaControllerTest extends TestCase
     // 5. ALUR POSITIF PENUH & FITUR LAINNYA
     // ==========================================
     
+    public function test_checkbox_yang_selalu_tampil_wajib_dikirim_tetapi_yang_bersyarat_umur_tidak()
+    {
+        // BE4#9: key yang tidak dikirim tersimpan null (tidak diisi), bukan false (tidak diberikan),
+        // padahal status tetap maju. Checkbox bersyarat umur (vit A, obat cacing, ASI, MPASI)
+        // memang tidak dikirim FE saat nonaktif, jadi tetap opsional.
+        $kunjungan = KunjunganBalita::create([
+            'jadwal_posyandu_id' => $this->jadwal->id, 'balita_id' => $this->balita->id,
+            'tgl_kunjungan' => Carbon::today(), 'status_pelayanan' => 'antri_meja_4', 'jenis_kunjungan' => 'posyandu',
+        ]);
+
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', [])
+             ->assertStatus(422)->assertJsonValidationErrors(['imunisasi', 'checklist_perkembangan_lengkap', 'rujuk']);
+        $this->assertSame('antri_meja_4', $kunjungan->fresh()->status_pelayanan);
+
+        // Tanpa vit_a & obat_cacing (bersyarat umur): diterima, dan semua "tidak" tersimpan false.
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/tindakan', [
+            'imunisasi' => false, 'checklist_perkembangan_lengkap' => false, 'rujuk' => false,
+        ])->assertStatus(200);
+        $this->assertFalse($kunjungan->fresh()->imunisasi);
+        $this->assertNull($kunjungan->fresh()->vit_a);
+
+        $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjungan->id . '/edukasi', ['edukasi' => true])
+             ->assertStatus(422)->assertJsonValidationErrors(['mt_pangan_lokal', 'mbg', 'kelas_ibu_balita']);
+        $this->assertSame('antri_meja_5', $kunjungan->fresh()->status_pelayanan);
+    }
+
     public function test_alur_positif_pelayanan_5_langkah()
     {
         // Langkah 1: Check-in oleh Kader
@@ -304,12 +330,12 @@ class KunjunganBalitaControllerTest extends TestCase
         $response->assertStatus(200)->assertJsonPath('data.status_pelayanan', 'antri_meja_4');
 
         // Langkah 4: Tindakan oleh Bidan
-        $payloadTindakan = ['vit_a' => true, 'imunisasi' => true];
+        $payloadTindakan = ['vit_a' => true, 'imunisasi' => true, 'checklist_perkembangan_lengkap' => false, 'rujuk' => false];
         $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjunganId . '/tindakan', $payloadTindakan);
         $response->assertStatus(200)->assertJsonPath('data.status_pelayanan', 'antri_meja_5');
 
         // Langkah 5: Edukasi oleh Kader
-        $payloadEdukasi = ['edukasi' => true];
+        $payloadEdukasi = ['mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true];
         $response = $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/kunjungan/balita/' . $kunjunganId . '/edukasi', $payloadEdukasi);
         $response->assertStatus(200)->assertJsonPath('data.status_pelayanan', 'selesai');
     }

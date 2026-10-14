@@ -187,6 +187,29 @@ class IbuHamilControllerTest extends TestCase
         $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id, $payload(['hpht_pendaftaran' => $koreksi]))->assertStatus(200);
     }
 
+    public function test_simpan_dan_edit_bumil_tanpa_key_opsional_tidak_500()
+    {
+        // BE3#4: key opsional yang tidak dikirim sebelumnya membuat "Undefined array key" (500).
+        $r = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil', [
+            'nik' => '1371010101950777', 'nama_ibu' => 'Ibu Tanpa BB', 'tanggal_lahir' => '1995-01-01',
+            'alamat_lengkap' => 'Alamat', 'nagari_id' => $this->posyandu->nagari_id, 'posyandu_id' => $this->posyandu->id,
+            'kehamilan_ke' => 1, 'hpht_pendaftaran' => now()->subMonths(2)->format('Y-m-d'), 'kepemilikan_buku_kia' => 1,
+        ]);
+        $r->assertStatus(201);
+        $ibu = IbuHamil::where('nik', '1371010101950777')->firstOrFail();
+        $this->assertNull($ibu->kehamilanAktif->berat_badan_sebelum_hamil);
+
+        // Edit identitas saja: data kehamilan aktif tidak berubah.
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $ibu->id, [
+            'nik' => $ibu->nik, 'nama_ibu' => 'Nama Diubah', 'tanggal_lahir' => '1995-01-01',
+            'alamat_lengkap' => 'Alamat', 'nagari_id' => $ibu->nagari_id, 'posyandu_id' => $ibu->posyandu_id,
+        ])->assertStatus(200);
+        $kehamilan = $ibu->fresh()->kehamilanAktif;
+        $this->assertSame(1, (int) $kehamilan->kehamilan_ke);
+        $this->assertSame(now()->subMonths(2)->format('Y-m-d'), $kehamilan->hpht->format('Y-m-d'));
+        $this->assertSame('Nama Diubah', $ibu->fresh()->nama_ibu);
+    }
+
     public function test_bidan_can_destroy_ibu_hamil()
     {
         $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);

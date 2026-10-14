@@ -29,6 +29,18 @@ class ExportController extends Controller
         $this->service = $service;
     }
 
+    /**
+     * Nama file ekspor: nomor format resmi (sama dengan route/FE), jenis data, posyandu, periode.
+     * Contoh: ePPGBM_Format3_BalitaMPASI_posyandu_melati_2026-09.xlsx
+     */
+    private function namaFile(int $format, string $jenis, $posyanduId, $bulan, $tahun): string
+    {
+        $posyandu = $posyanduId ? \App\Models\Posyandu::withTrashed()->find($posyanduId)?->nama_posyandu : null;
+        $bagianPosyandu = $posyandu ? \Illuminate\Support\Str::slug($posyandu, '_') : 'semua_posyandu';
+
+        return sprintf('ePPGBM_Format%d_%s_%s_%04d-%02d.xlsx', $format, $jenis, $bagianPosyandu, (int) $tahun, (int) $bulan);
+    }
+
     private function getValidPosyanduIdOrAbort(Request $request)
     {
         try {
@@ -67,7 +79,7 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format1_Balita_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(1, 'BalitaIdentitas', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new BalitaIdentitasExport($bulan, $tahun, $posyanduId), $namaFile);
     }
@@ -99,13 +111,13 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format2_BalitaUkur_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(2, 'BalitaUkur', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new BalitaUkurExport($bulan, $tahun, $posyanduId), $namaFile);
     }
 
     /**
-     * Format 3: Kunjungan ANC Bumil
+     * Format 5: Kunjungan ANC Bumil
      *
      * <aside class="notice">
      * Hak Akses Laporan:
@@ -130,13 +142,13 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format3_BumilANC_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(5, 'BumilANC', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new BumilAncExport($bulan, $tahun, $posyanduId), $namaFile);
     }
 
     /**
-     * Format 4: Intervensi/MPASI Balita
+     * Format 3: Intervensi/MPASI Balita
      *
      * <aside class="notice">
      * Hak Akses Laporan:
@@ -159,13 +171,13 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format4_BalitaMPASI_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(3, 'BalitaMPASI', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new BalitaMpasiExport($bulan, $tahun, $posyanduId), $namaFile);
     }
 
     /**
-     * Format 5: Identitas Bumil
+     * Format 4: Identitas Bumil
      *
      * <aside class="notice">
      * Hak Akses Laporan:
@@ -188,7 +200,7 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format5_BumilIdentitas_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(4, 'BumilIdentitas', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new BumilIdentitasExport($bulan, $tahun, $posyanduId), $namaFile);
     }
@@ -221,7 +233,7 @@ class ExportController extends Controller
         $tahun = $request->query('tahun', now()->year);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
-        $namaFile = "ePPGBM_Format6_IbuNifas_PNC_{$bulan}_{$tahun}.xlsx";
+        $namaFile = $this->namaFile(6, 'IbuNifasPNC', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new NifasPncExport($bulan, $tahun, $posyanduId), $namaFile);
     }
