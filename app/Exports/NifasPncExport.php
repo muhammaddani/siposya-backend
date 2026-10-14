@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\KunjunganNifas;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -12,6 +13,8 @@ use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -113,8 +116,9 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
         }
 
         return [
-            "'".$ibu->nik,
-            $persalinan->tanggal_persalinan ? date('Y-m-d', strtotime($persalinan->tanggal_persalinan)) : '',
+            $this->teks($ibu?->nik),
+            // Tanggal persalinan disimpan di kehamilans.tanggal_selesai (kolom tanggal_persalinan tidak ada)
+            $this->tanggal($persalinan?->tanggal_selesai),
             $kunjungan->tanggal_kunjungan ? $kunjungan->tanggal_kunjungan->format('Y-m-d') : '',
             '', // jenis_tenaga: dikosongkan
             '', // tempat: tidak ada code standar yang diminta, kosongkan

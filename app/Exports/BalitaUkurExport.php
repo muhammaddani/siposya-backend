@@ -4,6 +4,7 @@ namespace App\Exports;
 
 use App\Models\KunjunganBalita;
 use Carbon\Carbon;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -13,6 +14,8 @@ use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class BalitaUkurExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -95,7 +98,7 @@ class BalitaUkurExport extends StringValueBinder implements FromQuery, ShouldAut
 
         return [
             $this->rowNumber,
-            "'".$kunjungan->balita->nik,
+            $this->teks($kunjungan->balita->nik),
             strtoupper($kunjungan->balita->nama_anak),
             $kunjungan->tgl_kunjungan ? $kunjungan->tgl_kunjungan->format('Y-m-d') : '',
             $kunjungan->berat ? str_replace(',', '.', (string) $kunjungan->berat) : '',

@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\IbuHamil;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -12,6 +13,8 @@ use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class BumilIdentitasExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -91,30 +94,30 @@ class BumilIdentitasExport extends StringValueBinder implements FromQuery, Shoul
         return [
             $this->rowNumber,
             strtoupper($bumil->nama_ibu),
-            "'".$bumil->nik, // NIK
-            "'".$bumil->no_kk, // no_kk
+            $this->teks($bumil->nik), // NIK
+            $this->teks($bumil->no_kk), // no_kk
             $bumil->kehamilanTerbaru?->kehamilan_ke ?? '',
-            $bumil->tanggal_lahir,
+            $this->tanggal($bumil->tanggal_lahir),
             $bumil->kehamilanTerbaru?->berat_badan_sebelum_hamil ? str_replace(',', '.', (string) $bumil->kehamilanTerbaru->berat_badan_sebelum_hamil) : '',
             $bumil->tinggi_badan ? str_replace(',', '.', (string) $bumil->tinggi_badan) : '',
             $bumil->kehamilanTerbaru?->lila_baseline ? str_replace(',', '.', (string) $bumil->kehamilanTerbaru->lila_baseline) : '',
             $bumil->kehamilanTerbaru?->jarak_tahun ?? '',
             $bumil->kehamilanTerbaru?->jarak_bulan ?? '',
             $bumil->kehamilanTerbaru?->hpht ? $bumil->kehamilanTerbaru->hpht->format('Y-m-d') : '',
-            $bumil->gol_darah ?? '',
-            $bumil->rhesus ?? '',
+            '', // gol_darah: belum dicatat di SIPOSYA
+            '', // rhesus: belum dicatat di SIPOSYA
             $bumil->riwayat_penyakit ?? '',
             $bumil->alergi ?? '',
             $bumil->kehamilanTerbaru ? ($bumil->kehamilanTerbaru->kepemilikan_buku_kia === null ? '' : ($bumil->kehamilanTerbaru->kepemilikan_buku_kia == 1 ? 1 : 2)) : '',
-            $bumil->jaminan ?? '',
-            "'".$bumil->no_jaminan,
-            $bumil->faskes_tk1 ?? '',
-            $bumil->faskes_rujukan ?? '',
-            $bumil->pendidikan ?? '',
-            $bumil->pekerjaan ?? '',
+            '', // jaminan: belum dicatat di SIPOSYA
+            '', // no_jaminan: belum dicatat di SIPOSYA
+            '', // faskes_tk1: belum dicatat di SIPOSYA
+            '', // faskes_rujukan: belum dicatat di SIPOSYA
+            '', // pendidikan: belum dicatat di SIPOSYA
+            '', // pekerjaan: belum dicatat di SIPOSYA
             strtoupper($bumil->nama_suami ?? ''),
-            "'".$bumil->nik_suami,
-            "'".$bumil->no_telp,
+            $this->teks($bumil->nik_suami),
+            $this->teks($bumil->no_telp),
             $bumil->alamat_lengkap,
             '', // rt
             '', // rw

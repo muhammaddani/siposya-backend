@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Balita;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -12,6 +13,8 @@ use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class BalitaIdentitasExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -80,10 +83,10 @@ class BalitaIdentitasExport extends StringValueBinder implements FromQuery, Shou
         return [
             $this->rowNumber,
             $balita->anak_ke,
-            $balita->tgl_lahir,
+            $this->tanggal($balita->tgl_lahir),
             $balita->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
-            "'".$balita->nomor_kk,
-            "'".$balita->nik,
+            $this->teks($balita->nomor_kk),
+            $this->teks($balita->nik),
             strtoupper($balita->nama_anak),
             $balita->usia_hamil,
             $balita->berat_lahir ? str_replace(',', '.', (string) $balita->berat_lahir) : '',
@@ -93,8 +96,8 @@ class BalitaIdentitasExport extends StringValueBinder implements FromQuery, Shou
             $balita->kia_bayi_kecil === null ? '' : ($balita->kia_bayi_kecil ? 'Ya' : 'Tidak'),
             $balita->imd === null ? '' : ($balita->imd ? 'Ya' : 'Tidak'),
             strtoupper($balita->nama_ortu),
-            "'".$balita->nik_ortu,
-            $balita->hp_ortu ? "'".$balita->hp_ortu : '',
+            $this->teks($balita->nik_ortu),
+            $this->teks($balita->hp_ortu),
             $balita->alamat_lengkap,
             '', // rt
             '', // rw

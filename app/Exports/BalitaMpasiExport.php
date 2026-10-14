@@ -3,13 +3,19 @@
 namespace App\Exports;
 
 use App\Models\EvaluasiMpasiBalita;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class BalitaMpasiExport implements FromQuery, ShouldAutoSize, WithHeadings, WithMapping
+// StringValueBinder: NIK 16 digit harus ditulis sebagai teks (angka Excel hanya presisi 15 digit).
+class BalitaMpasiExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -72,8 +78,8 @@ class BalitaMpasiExport implements FromQuery, ShouldAutoSize, WithHeadings, With
 
         return [
             $this->rowNumber,
-            "'".$evaluasi->balita->nik,
-            strtoupper($evaluasi->balita->nama_anak),
+            $this->teks($evaluasi->balita?->nik),
+            strtoupper($evaluasi->balita?->nama_anak ?? ''),
             $evaluasi->tanggal_monitoring ? $evaluasi->tanggal_monitoring->format('Y-m-d') : '',
             $evaluasi->asi === null ? '' : ($evaluasi->asi ? '1' : '0'),
             $evaluasi->mpasi_sereal === null ? '' : ($evaluasi->mpasi_sereal ? '1' : '0'),

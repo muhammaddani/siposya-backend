@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\KunjunganBumil;
+use App\Exports\Concerns\FormatsEppgbmCells;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
@@ -12,6 +13,8 @@ use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
 {
+    use FormatsEppgbmCells;
+
     protected $bulan;
 
     protected $tahun;
@@ -115,8 +118,8 @@ class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoS
         return [
             $this->rowNumber,
             strtoupper($kunjungan->ibuHamil->nama_ibu),
-            "'".$kunjungan->ibuHamil->nik,
-            $kunjungan->ibuHamil->tanggal_lahir,
+            $this->teks($kunjungan->ibuHamil->nik),
+            $this->tanggal($kunjungan->ibuHamil->tanggal_lahir),
             '', // faskes_yang_melayani_anc
             $kunjungan->kehamilan && $kunjungan->kehamilan->hpht ? $kunjungan->kehamilan->hpht->format('Y-m-d') : '',
             $kunjungan->tanggal_anc ? $kunjungan->tanggal_anc->format('Y-m-d') : '',
