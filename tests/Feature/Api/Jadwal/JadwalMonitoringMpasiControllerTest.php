@@ -355,4 +355,25 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         $response->assertStatus(422);
         $this->assertSame(1, JadwalMonitoringMpasi::where('jadwal_posyandu_id', $this->jadwalPosyandu->id)->count());
     }
+
+    public function test_persetujuan_mpasi_ditolak_jika_sudah_ada_mpasi_disetujui_di_triwulan_yang_sama()
+    {
+        // Pengganti placeholder e2e M5B-15.
+        $mpasiDisetujui = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $this->jadwalPosyandu->id, 'status_acc' => 'disetujui']);
+        $sesiLain = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => $this->tanggalBulanMonitoringMpasi(20),
+            'status_acc' => 'disetujui',
+            'status' => 'terjadwal',
+        ]);
+        $mpasiKedua = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $sesiLain->id, 'status_acc' => 'menunggu']);
+        $mpasiKedua->petugas()->attach($this->petugasGizi->id);
+
+        $response = $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+             ->patchJson('/api/v1/jadwal-mpasi/' . $mpasiKedua->id . '/approve', ['status_acc' => 'disetujui']);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('jadwal ganda', $response->json('message'));
+        $this->assertNotNull($mpasiDisetujui->fresh());
+    }
 }

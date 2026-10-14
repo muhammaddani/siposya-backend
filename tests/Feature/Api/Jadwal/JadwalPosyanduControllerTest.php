@@ -528,4 +528,20 @@ class JadwalPosyanduControllerTest extends TestCase
 
         $this->actingAs($this->koorImunisasi, 'sanctum')->postJson('/api/v1/jadwal-posyandu', $payload)->assertStatus(201);
     }
+
+    public function test_persetujuan_ditolak_jika_sudah_ada_jadwal_disetujui_di_bulan_yang_sama()
+    {
+        // Pengganti placeholder e2e M5A-14.
+        $tanggal = now()->addMonthNoOverflow()->startOfMonth();
+        JadwalPosyandu::create(['posyandu_id' => $this->posyandu->id, 'tanggal_sesi' => $tanggal->copy()->addDays(4)->toDateString(), 'status_acc' => 'disetujui', 'status' => 'terjadwal']);
+        $kedua = JadwalPosyandu::create(['posyandu_id' => $this->posyandu->id, 'tanggal_sesi' => $tanggal->copy()->addDays(14)->toDateString(), 'status_acc' => 'menunggu', 'status' => 'terjadwal']);
+        $kedua->petugas()->attach($this->bidan->id);
+
+        $response = $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+             ->patchJson('/api/v1/jadwal-posyandu/' . $kedua->id . '/approve', ['status_acc' => 'disetujui']);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('jadwal ganda', $response->json('message'));
+        $this->assertDatabaseHas('jadwal_posyandus', ['id' => $kedua->id, 'status_acc' => 'menunggu']);
+    }
 }
