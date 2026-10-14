@@ -351,6 +351,36 @@ class IbuHamilControllerTest extends TestCase
                  ->assertJsonPath('data.0.id', $bumil->id);
     }
 
+    public function test_peringatan_konfirmasi_persalinan_mulai_hpht_plus_294_hari()
+    {
+        $buat = function (int $hariSejakHpht) {
+            $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+            \DB::table('kehamilans')->insert([
+                'ibu_hamil_id' => $bumil->id,
+                'kehamilan_ke' => 1,
+                'status' => 'aktif',
+                'hpht' => now()->subDays($hariSejakHpht)->format('Y-m-d'),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $bumil->id;
+        };
+
+        $belum = $buat(293);   // 41 minggu 6 hari
+        $pas = $buat(294);     // tepat 42 minggu
+        $lewat12Bulan = $buat(400); // sudah wilayah penutupan otomatis
+
+        $ids = collect($this->actingAs($this->bidan, 'sanctum')
+            ->getJson('/api/v1/sasaran/bumil/overdue')
+            ->assertStatus(200)
+            ->json('data'))->pluck('id');
+
+        $this->assertNotContains($belum, $ids);
+        $this->assertContains($pas, $ids);
+        $this->assertNotContains($lewat12Bulan, $ids);
+    }
+
     public function test_role_selain_bidan_ditolak_akses_daftar_bumil_overdue()
     {
         $response = $this->actingAs($this->kader, 'sanctum')->getJson('/api/v1/sasaran/bumil/overdue');

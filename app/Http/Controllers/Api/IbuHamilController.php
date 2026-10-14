@@ -20,6 +20,9 @@ use Illuminate\Http\Request;
  */
 class IbuHamilController extends Controller
 {
+    /** Usia kehamilan (hari sejak HPHT) mulai muncul peringatan "Perlu konfirmasi persalinan": 42 minggu. */
+    private const HARI_KONFIRMASI_PERSALINAN = 294;
+
     protected $service;
 
     public function __construct(IbuHamilService $service)
@@ -320,9 +323,10 @@ class IbuHamilController extends Controller
      *
      * <aside class="notice">Hak Akses: <b>Bidan</b></aside>
      *
-     * Dapatkan daftar ibu hamil yang sudah melebihi HPL (Overdue).
-     * Untuk peringatan di dasbor (Sticky Banner).
-     * Kriteria: usia kehamilan >= 9.5 bulan dan < 12 bulan.
+     * Daftar ibu hamil yang perlu konfirmasi persalinan (peringatan di dasbor).
+     * Kriteria: kehamilan aktif dengan usia >= 294 hari (HPHT + 42 minggu) dan belum
+     * ditutup otomatis oleh safety net 12 bulan (lihat SasaranGraduationService).
+     * Dihitung dalam hari karena panjang bulan kalender tidak seragam.
      *
      * @response 200 { "success": true, "message": "Berhasil memuat daftar peringatan kehamilan overdue.", "data": [] }
      */
@@ -335,8 +339,8 @@ class IbuHamilController extends Controller
             $posyanduIds = $user->posyandus->pluck('id')->toArray();
         }
 
-        $batasBawah = Carbon::now()->subMonths(12)->startOfDay(); // maksimal 12 bulan
-        $batasAtas = Carbon::now()->subMonthsNoOverflow(9)->subDays(15)->endOfDay(); // minimal 9.5 bulan
+        $batasBawah = Carbon::now()->subMonths(12)->startOfDay(); // sama dengan batas penutupan otomatis
+        $batasAtas = Carbon::today()->subDays(self::HARI_KONFIRMASI_PERSALINAN);
 
         $query = IbuHamil::whereHas('kehamilans', function ($q) use ($batasBawah, $batasAtas) {
             $q->where('status', 'aktif')
