@@ -55,7 +55,12 @@ class BumilKlinisSeeder extends Seeder
     {
         $now = Carbon::now();
         
-        $bumil = IbuHamil::create([
+        $totalKehamilan = mt_rand(1, 3);
+        $hphtTerbaru = $now->copy()->subMonths($usiaHamilBulanAktif);
+
+        // created_at = HPHT kehamilan pertama (mundur 2 tahun per kehamilan): riwayat keanggotaan
+        // posyandu (dan S dasbor) dimulai sejak pendaftaran, sebelum kunjungan historisnya.
+        $bumil = new IbuHamil([
             'nik' => $faker->numerify('1371############'), 'no_kk' => $faker->numerify('1371############'), 
             'nama_ibu' => 'Ibu ' . $tipe . ' ' . $faker->firstNameFemale(),
             'tanggal_lahir' => $now->copy()->subYears(mt_rand(22, 35))->format('Y-m-d'), 
@@ -65,9 +70,8 @@ class BumilKlinisSeeder extends Seeder
             'alamat_lengkap' => $faker->address(), 'tinggi_badan' => mt_rand(150, 165) . '.0',
             'nagari_id' => $posyandu->nagari_id, 'posyandu_id' => $posyandu->id,
         ]);
-
-        $totalKehamilan = mt_rand(1, 3);
-        $hphtTerbaru = $now->copy()->subMonths($usiaHamilBulanAktif);
+        $bumil->created_at = $hphtTerbaru->copy()->subYears(($totalKehamilan - 1) * 2)->setTime(9, 0);
+        $bumil->save();
 
         for ($k = 1; $k <= $totalKehamilan; $k++) {
             $isKehamilanAktif = ($k === $totalKehamilan);
@@ -95,8 +99,9 @@ class BumilKlinisSeeder extends Seeder
                     continue;
                 }
 
-                // Jika sudah melahirkan sebelum jadwal ini
-                if ($kehamilan->tanggal_selesai && $tglSesi->isAfter(Carbon::parse($kehamilan->tanggal_selesai))) {
+                // Sudah melahirkan pada/sebelum jadwal ini. Sesi di hari persalinan = nifas hari ke-0
+                // (bukan ANC): kehamilan sudah tidak berlangsung pada tanggal itu (lihat berlangsungPada).
+                if ($kehamilan->tanggal_selesai && $tglSesi->greaterThanOrEqualTo(Carbon::parse($kehamilan->tanggal_selesai))) {
                     // Jika masih dalam masa nifas (42 hari)
                     // Carbon 3: diffInDays bertanda. Hitung dari tanggal persalinan ke sesi (positif);
                     // versi lama selalu negatif sehingga SEMUA sesi sesudah persalinan jadi nifas.

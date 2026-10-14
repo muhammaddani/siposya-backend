@@ -45,14 +45,18 @@ class DashboardSasaranTest extends TestCase
         ]);
     }
 
-    private function balita(string $tglLahir, ?Posyandu $posyandu = null): Balita
+    // Terdaftar sebelum bulan laporan: S hanya menghitung sasaran yang sudah tercatat di posyandu
+    // (riwayat keanggotaan) pada tanggal sesi.
+    private const TERDAFTAR = '2026-01-02 09:00:00';
+
+    private function balita(string $tglLahir, ?Posyandu $posyandu = null, string $terdaftar = self::TERDAFTAR): Balita
     {
-        return Balita::factory()->create(['posyandu_id' => ($posyandu ?? $this->posyandu)->id, 'tgl_lahir' => $tglLahir]);
+        return Balita::factory()->create(['posyandu_id' => ($posyandu ?? $this->posyandu)->id, 'tgl_lahir' => $tglLahir, 'created_at' => $terdaftar]);
     }
 
     private function ibuDenganKehamilan(array $kehamilan): IbuHamil
     {
-        $ibu = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        $ibu = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id, 'created_at' => self::TERDAFTAR]);
         Kehamilan::forceCreate(array_merge(['ibu_hamil_id' => $ibu->id, 'kehamilan_ke' => 1], $kehamilan));
 
         return $ibu;
@@ -96,6 +100,32 @@ class DashboardSasaranTest extends TestCase
 
         $this->assertSame(2, $hasil['ibu_hamil']['sasaran_s']);
         $this->assertSame(1, $hasil['ibu_nifas']['sasaran_s']);
+    }
+
+    public function test_sasaran_yang_baru_didaftarkan_setelah_sesi_tidak_dihitung()
+    {
+        $this->balita('2025-01-01');                                       // terdaftar Januari -> sasaran
+        $this->balita('2025-01-01', null, '2026-08-25 09:00:00');           // didaftarkan setelah sesi 10 Agu
+
+        $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+    }
+
+    public function test_anak_pindah_posyandu_dihitung_di_posyandu_tempat_ia_tercatat_pada_tanggal_sesi()
+    {
+        $posyanduB = Posyandu::factory()->create(['nagari_id' => $this->posyandu->nagari_id]);
+        JadwalPosyandu::create(['posyandu_id' => $posyanduB->id, 'tanggal_sesi' => '2026-08-25', 'status_acc' => 'disetujui', 'status' => 'selesai']);
+
+        // Pindah A -> B tanggal 15 Agustus: tercatat di A saat sesi A (10 Agu) dan di B saat sesi B (25 Agu).
+        $this->travelTo('2026-08-15 08:00:00');
+        $pindah = $this->balita('2025-01-01');
+        $pindah->update(['posyandu_id' => $posyanduB->id]);
+        // Pindah B -> A tanggal 15 Agustus juga: tidak tercatat di A saat 10 Agu, dan sudah keluar dari B sebelum 25 Agu.
+        $sebaliknya = $this->balita('2025-01-01', $posyanduB);
+        $sebaliknya->update(['posyandu_id' => $this->posyandu->id]);
+        $this->travelBack();
+
+        $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
     }
 
     public function test_statistik_sasaran_memakai_definisi_yang_sama()

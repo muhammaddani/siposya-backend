@@ -73,7 +73,9 @@ class BalitaKlinisSeeder extends Seeder
         $jk = $faker->randomElement(['L', 'P']);
         $tglLahir = $now->copy()->subMonths($umurSekarang)->format('Y-m-d');
 
-        $balita = Balita::create([
+        // created_at = tanggal lahir: riwayat keanggotaan posyandu (dan S dasbor) dimulai sejak
+        // pendaftaran, jadi data demo harus terdaftar sebelum kunjungan historisnya.
+        $balita = new Balita([
             'nik' => $faker->numerify('1371############'), 'nomor_kk' => $faker->numerify('1371############'), 
             'nama_anak' => 'Anak ' . $tipe . ' ' . $faker->firstName(),
             'jenis_kelamin' => $jk, 'tgl_lahir' => $tglLahir,
@@ -84,6 +86,8 @@ class BalitaKlinisSeeder extends Seeder
             'alamat_lengkap' => $faker->address(),
             'nagari_id' => $posyandu->nagari_id, 'posyandu_id' => $posyandu->id,
         ]);
+        $balita->created_at = Carbon::parse($tglLahir)->setTime(9, 0);
+        $balita->save();
 
         // HISTORI 12 BULAN
         foreach ($jadwals as $index => $jadwalHistori) {

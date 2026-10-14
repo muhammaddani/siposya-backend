@@ -39,9 +39,11 @@ class BalitaIdentitasExport extends StringValueBinder implements FromQuery, Shou
             ->whereYear('created_at', $this->tahun)
             ->belumDihapusPadaAkhirBulan($this->bulan, $this->tahun);
 
-        // Filter berdasarkan posyandu_id jika parameter tersebut ada
+        // Posyandu PENDAFTARAN (baris riwayat pertama), bukan posyandu saat ini: ekspor ulang bulan
+        // lama tidak berubah walaupun sasaran kemudian dimutasi. Akses ke posyandu sudah divalidasi
+        // ExportService, jadi tenant scope (posyandu saat ini) dilepas. Pelaporan mutasi = SIGIZI.
         if ($this->posyanduId) {
-            $query->where('posyandu_id', $this->posyanduId);
+            $query->withoutGlobalScope('posyandu_tenant')->didaftarkanDiPosyandu((int) $this->posyanduId);
         }
 
         return $query;
