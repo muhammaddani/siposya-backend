@@ -18,6 +18,9 @@ class User extends Authenticatable
 
     protected $guarded = ['id'];
 
+    /** Kolom user yang aman dikirim ke role lain (mis. daftar petugas di jadwal). */
+    public const KOLOM_PUBLIK = 'users.id,users.nama_lengkap,users.role';
+
     protected $hidden = [
         'password',
         'remember_token',

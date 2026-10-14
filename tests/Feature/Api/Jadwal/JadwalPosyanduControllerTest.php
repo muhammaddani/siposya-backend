@@ -490,4 +490,27 @@ class JadwalPosyanduControllerTest extends TestCase
         $response->assertStatus(422);
         $this->assertStringContainsString('Batas maksimal adalah tahun depan', $response->json('message'));
     }
+
+    public function test_daftar_jadwal_tidak_mengirim_data_pribadi_petugas()
+    {
+        $this->bidan->update(['nip' => '198001012000012001', 'no_hp' => '081200000001', 'alamat_lengkap' => 'Alamat rahasia']);
+        $jadwal = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => now()->addDays(3)->format('Y-m-d'),
+            'status_acc' => 'disetujui',
+            'status' => 'terjadwal',
+        ]);
+        $jadwal->petugas()->attach($this->bidan->id);
+
+        $body = $this->actingAs($this->bidan, 'sanctum')->getJson('/api/v1/jadwal-posyandu')->assertStatus(200)->json('data.0');
+
+        $petugas = $body['petugas'][0];
+        $this->assertSame($this->bidan->id, $petugas['id']);
+        $this->assertSame($this->bidan->nama_lengkap, $petugas['nama_lengkap']);
+        $this->assertSame('bidan', $body['posyandu']['users'][0]['role']);
+        $json = json_encode($body);
+        foreach (['198001012000012001', '081200000001', 'Alamat rahasia', $this->bidan->username] as $rahasia) {
+            $this->assertStringNotContainsString($rahasia, $json);
+        }
+    }
 }

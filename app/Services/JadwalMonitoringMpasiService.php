@@ -11,7 +11,12 @@ class JadwalMonitoringMpasiService
 {
     public function getJadwalMpasi($user)
     {
-        $query = JadwalMonitoringMpasi::with(['jadwalPosyandu.posyandu.users', 'dijadwalkanOleh', 'petugas', 'accOleh'])
+        $query = JadwalMonitoringMpasi::with([
+            'jadwalPosyandu.posyandu.users:'.User::KOLOM_PUBLIK,
+            'dijadwalkanOleh:'.User::KOLOM_PUBLIK,
+            'petugas:'.User::KOLOM_PUBLIK,
+            'accOleh:'.User::KOLOM_PUBLIK,
+        ])
             ->orderBy('created_at', 'desc');
 
         if ($user->isClinicalGlobalRole()) {
@@ -84,7 +89,7 @@ class JadwalMonitoringMpasiService
 
         $jadwal->petugas()->sync($petugas);
 
-        return $jadwal->load('jadwalPosyandu', 'dijadwalkanOleh', 'petugas');
+        return $jadwal->load('jadwalPosyandu', 'dijadwalkanOleh:'.User::KOLOM_PUBLIK, 'petugas:'.User::KOLOM_PUBLIK);
     }
 
     public function updateJadwal(JadwalMonitoringMpasi $jadwal, array $petugas, $user): JadwalMonitoringMpasi
@@ -116,7 +121,7 @@ class JadwalMonitoringMpasiService
 
         $jadwal->petugas()->sync($petugas);
 
-        return $jadwal->load('jadwalPosyandu', 'dijadwalkanOleh', 'petugas');
+        return $jadwal->load('jadwalPosyandu', 'dijadwalkanOleh:'.User::KOLOM_PUBLIK, 'petugas:'.User::KOLOM_PUBLIK);
     }
 
     public function deleteJadwal(JadwalMonitoringMpasi $jadwal): void
@@ -173,7 +178,7 @@ class JadwalMonitoringMpasiService
             'alasan_penolakan' => $statusAcc === 'ditolak' ? $alasanPenolakan : null,
         ]);
 
-        return $jadwal->load('jadwalPosyandu', 'accOleh');
+        return $jadwal->load('jadwalPosyandu', 'accOleh:'.User::KOLOM_PUBLIK);
     }
 
     private function checkBentrokPetugas(array $petugas, $tanggal, $ignoreJadwalId = null)

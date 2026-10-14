@@ -17,7 +17,13 @@ class JadwalPosyanduService
 {
     public function getJadwalPosyandu($user)
     {
-        $query = JadwalPosyandu::with(['posyandu.users', 'dijadwalkanOleh', 'petugas', 'accOleh', 'jadwalMonitoringMpasi.petugas'])
+        $query = JadwalPosyandu::with([
+            'posyandu.users:'.User::KOLOM_PUBLIK,
+            'dijadwalkanOleh:'.User::KOLOM_PUBLIK,
+            'petugas:'.User::KOLOM_PUBLIK,
+            'accOleh:'.User::KOLOM_PUBLIK,
+            'jadwalMonitoringMpasi.petugas:'.User::KOLOM_PUBLIK,
+        ])
             ->orderBy('tanggal_sesi', 'desc');
 
         if ($user->isClinicalGlobalRole()) {
@@ -133,7 +139,7 @@ class JadwalPosyanduService
 
         $jadwal->petugas()->sync($petugas);
 
-        return $jadwal->load('posyandu', 'dijadwalkanOleh', 'petugas');
+        return $jadwal->load('posyandu', 'dijadwalkanOleh:'.User::KOLOM_PUBLIK, 'petugas:'.User::KOLOM_PUBLIK);
     }
 
     public function updateJadwal(JadwalPosyandu $jadwal, array $data, array $petugas, $user): JadwalPosyandu
@@ -182,7 +188,7 @@ class JadwalPosyanduService
 
         $jadwal->petugas()->sync($petugas);
 
-        return $jadwal->load('posyandu', 'dijadwalkanOleh', 'petugas');
+        return $jadwal->load('posyandu', 'dijadwalkanOleh:'.User::KOLOM_PUBLIK, 'petugas:'.User::KOLOM_PUBLIK);
     }
 
     public function deleteJadwal(JadwalPosyandu $jadwal): void
@@ -246,7 +252,7 @@ class JadwalPosyanduService
                 ]);
         }
 
-        return $jadwal->load('posyandu', 'accOleh');
+        return $jadwal->load('posyandu', 'accOleh:'.User::KOLOM_PUBLIK);
     }
 
     public function startSesi(int $posyanduId, $user): JadwalPosyandu
