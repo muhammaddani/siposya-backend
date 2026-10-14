@@ -53,6 +53,9 @@ class AuthService
 
         RateLimiter::clear($kunciLogin);
 
+        // Nakes/petugas gizi: posyandu dari jadwal bulan ini (middleware tidak berjalan saat login).
+        $user->muatPosyanduPenugasan();
+
         // Generate Token Sanctum dengan masa berlaku 10 jam (600 menit)
         $token = $user->createToken('posyandu-token', ['*'], now()->addMinutes(600))->plainTextToken;
 

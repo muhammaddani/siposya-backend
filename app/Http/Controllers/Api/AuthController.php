@@ -67,7 +67,8 @@ class AuthController extends Controller
      */
     public function me(Request $request)
     {
-        $user = $request->user()->load('posyandus.nagari');
+        // Nakes/petugas gizi: posyandu dari jadwal bulan ini (bukan pivot, yang memang kosong untuk mereka).
+        $user = $request->user()->muatPosyanduPenugasan();
 
         return response()->json([
             'success' => true,

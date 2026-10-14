@@ -5,7 +5,6 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
-use App\Models\Posyandu;
 use Carbon\Carbon;
 
 class InjectDynamicPosyandu
@@ -29,26 +28,8 @@ class InjectDynamicPosyandu
             $currentMonth = $request->query('bulan') ?? Carbon::now()->month;
             $currentYear = $request->query('tahun') ?? Carbon::now()->year;
 
-            $assignedPosyandus = Posyandu::with('nagari')->whereHas('jadwalPosyandus', function ($q) use ($user, $currentMonth, $currentYear) {
-                // Pastikan jadwal berada di bulan dan tahun ini, serta TELAH DISETUJUI
-                $q->whereMonth('tanggal_sesi', $currentMonth)
-                  ->whereYear('tanggal_sesi', $currentYear)
-                  ->where('status_acc', 'disetujui');
-                
-                $q->where(function ($q2) use ($user) {
-                    // Cek apakah Nakes ada di jadwal Posyandu utama (Meja 4)
-                    $q2->whereHas('petugas', function ($q3) use ($user) {
-                        $q3->where('users.id', $user->id);
-                    })
-                    // ATAU cek apakah Petugas Gizi ada di sub-jadwal MPASI yang juga telah disetujui
-                    ->orWhereHas('jadwalMonitoringMpasi', function ($q4) use ($user) {
-                        $q4->where('status_acc', 'disetujui')
-                           ->whereHas('petugas', function ($q5) use ($user) {
-                               $q5->where('users.id', $user->id);
-                           });
-                    });
-                });
-            })->get();
+            // Posyandu dari jadwal disetujui bulan ini (lihat User::posyanduPenugasanJadwal).
+            $assignedPosyandus = $user->posyanduPenugasanJadwal($currentMonth, $currentYear);
 
             // Override (suntikkan) relasi posyandus secara real-time pada instance user yang sedang request
             $user->setRelation('posyandus', $assignedPosyandus);

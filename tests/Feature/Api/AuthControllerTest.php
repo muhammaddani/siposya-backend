@@ -379,4 +379,86 @@ class AuthControllerTest extends TestCase
             $this->postJson('/api/v1/auth/login', ['username' => 'lupa', 'password' => 'password123'])->assertStatus(200);
         }
     }
+
+    /**
+     * Nakes & petugas gizi tidak terikat ke posyandu (pivot), hanya ke jadwal. Profil yang dikirim
+     * ke FE harus memuat posyandu dari jadwal bulan ini (sama dengan dasar hak aksesnya), beserta
+     * tanggal sesinya, agar FE bisa memilih posyandu aktif.
+     */
+    private function nakesDenganDuaPenugasanBulanIni(): array
+    {
+        $nagari = \App\Models\Nagari::factory()->create();
+        $posA = \App\Models\Posyandu::factory()->create(['nagari_id' => $nagari->id]);
+        $posB = \App\Models\Posyandu::factory()->create(['nagari_id' => $nagari->id]);
+        $posLain = \App\Models\Posyandu::factory()->create(['nagari_id' => $nagari->id]);
+        $nakes = User::factory()->create(['role' => 'nakes', 'username' => 'nakes_dua', 'password' => Hash::make('password123')]);
+
+        $awal = now()->startOfMonth();
+        foreach ([[$posA, 4, 'disetujui'], [$posB, 19, 'disetujui'], [$posLain, 9, 'menunggu']] as [$pos, $hari, $acc]) {
+            $jadwal = \App\Models\JadwalPosyandu::create([
+                'posyandu_id' => $pos->id,
+                'tanggal_sesi' => $awal->copy()->addDays($hari)->toDateString(),
+                'status_acc' => $acc,
+                'status' => 'terjadwal',
+            ]);
+            $jadwal->petugas()->attach($nakes->id);
+        }
+
+        return [$nakes, $posA, $posB, $awal];
+    }
+
+    public function test_profil_nakes_memuat_posyandu_dari_jadwal_bulan_ini_beserta_tanggal_sesi()
+    {
+        [$nakes, $posA, $posB, $awal] = $this->nakesDenganDuaPenugasanBulanIni();
+
+        $posyandus = collect($this->actingAs($nakes, 'sanctum')->getJson('/api/v1/auth/me')
+            ->assertStatus(200)->json('data.posyandus'))->keyBy('id');
+
+        // Jadwal yang belum disetujui tidak dihitung.
+        $this->assertEqualsCanonicalizing([$posA->id, $posB->id], $posyandus->keys()->all());
+        $this->assertSame([$awal->copy()->addDays(4)->toDateString()], $posyandus[$posA->id]['tanggal_sesi_penugasan']);
+        $this->assertSame([$awal->copy()->addDays(19)->toDateString()], $posyandus[$posB->id]['tanggal_sesi_penugasan']);
+        $this->assertArrayHasKey('nagari', $posyandus[$posA->id]);
+    }
+
+    public function test_login_nakes_memuat_posyandu_dari_jadwal_bulan_ini()
+    {
+        [, $posA, $posB] = $this->nakesDenganDuaPenugasanBulanIni();
+
+        $ids = collect($this->postJson('/api/v1/auth/login', ['username' => 'nakes_dua', 'password' => 'password123'])
+            ->assertStatus(200)->json('data.user.posyandus'))->pluck('id')->all();
+
+        $this->assertEqualsCanonicalizing([$posA->id, $posB->id], $ids);
+    }
+
+    public function test_profil_petugas_gizi_memuat_posyandu_dari_jadwal_mpasi()
+    {
+        $posyandu = \App\Models\Posyandu::factory()->create();
+        $gizi = User::factory()->create(['role' => 'petugas_gizi']);
+        $jadwal = \App\Models\JadwalPosyandu::create([
+            'posyandu_id' => $posyandu->id,
+            'tanggal_sesi' => now()->startOfMonth()->addDays(9)->toDateString(),
+            'status_acc' => 'disetujui',
+            'status' => 'terjadwal',
+        ]);
+        $mpasi = \App\Models\JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $jadwal->id, 'status_acc' => 'disetujui']);
+        $mpasi->petugas()->attach($gizi->id);
+
+        $ids = collect($this->actingAs($gizi, 'sanctum')->getJson('/api/v1/auth/me')->json('data.posyandus'))->pluck('id')->all();
+
+        $this->assertSame([$posyandu->id], $ids);
+    }
+
+    public function test_profil_nakes_tanpa_penugasan_kosong_dan_bidan_tetap_dari_pivot()
+    {
+        $nakes = User::factory()->create(['role' => 'nakes']);
+        $this->actingAs($nakes, 'sanctum')->getJson('/api/v1/auth/me')->assertJsonCount(0, 'data.posyandus');
+
+        $posyandu = \App\Models\Posyandu::factory()->create();
+        $bidan = User::factory()->create(['role' => 'bidan']);
+        $bidan->posyandus()->attach($posyandu->id);
+        $this->actingAs($bidan, 'sanctum')->getJson('/api/v1/auth/me')
+             ->assertJsonCount(1, 'data.posyandus')
+             ->assertJsonPath('data.posyandus.0.id', $posyandu->id);
+    }
 }

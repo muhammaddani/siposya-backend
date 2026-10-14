@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -55,6 +57,47 @@ class User extends Authenticatable
     public function isClinicalGlobalRole(): bool
     {
         return in_array($this->role, ['nakes', 'petugas_gizi']);
+    }
+
+    /**
+     * Posyandu penugasan nakes/petugas gizi pada satu bulan. Role ini tidak terikat ke posyandu
+     * (pivot posyandu_user), hanya ke jadwal: jadwal posyandu yang disetujui tempat ia menjadi
+     * petugas, atau jadwal MPASI yang disetujui tempat ia menjadi petugas gizi.
+     *
+     * Satu sumber untuk hak akses (InjectDynamicPosyandu) dan profil yang dikirim ke FE
+     * (/auth/me, login). Tiap posyandu membawa tanggal_sesi_penugasan (urut) agar FE bisa
+     * memilih posyandu aktif, mis. "Posyandu A (5 Okt)".
+     */
+    public function posyanduPenugasanJadwal($bulan = null, $tahun = null): Collection
+    {
+        $jadwal = JadwalPosyandu::whereMonth('tanggal_sesi', $bulan ?? now()->month)
+            ->whereYear('tanggal_sesi', $tahun ?? now()->year)
+            ->where('status_acc', 'disetujui')
+            ->where(function ($q) {
+                $q->whereHas('petugas', fn ($p) => $p->where('users.id', $this->id))
+                    ->orWhereHas('jadwalMonitoringMpasi', function ($m) {
+                        $m->where('status_acc', 'disetujui')
+                            ->whereHas('petugas', fn ($p) => $p->where('users.id', $this->id));
+                    });
+            })
+            ->orderBy('tanggal_sesi')
+            ->get(['id', 'posyandu_id', 'tanggal_sesi']);
+
+        $tanggalPerPosyandu = $jadwal->groupBy('posyandu_id')
+            ->map(fn ($sesi) => $sesi->map(fn ($j) => Carbon::parse($j->tanggal_sesi)->toDateString())->values()->all());
+
+        return Posyandu::with('nagari')
+            ->whereIn('id', $tanggalPerPosyandu->keys())
+            ->get()
+            ->each(fn ($posyandu) => $posyandu->setAttribute('tanggal_sesi_penugasan', $tanggalPerPosyandu[$posyandu->id]));
+    }
+
+    /** Pasang daftar posyandu yang sesuai role: dari jadwal untuk nakes/petugas gizi, dari pivot untuk lainnya. */
+    public function muatPosyanduPenugasan(): static
+    {
+        return $this->isClinicalGlobalRole()
+            ? $this->setRelation('posyandus', $this->posyanduPenugasanJadwal())
+            : $this->load('posyandus.nagari');
     }
 
     public function getActivitylogOptions(): LogOptions
