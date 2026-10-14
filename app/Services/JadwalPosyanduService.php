@@ -511,7 +511,7 @@ class JadwalPosyanduService
             ->whereDoesntHave('kunjungans', function ($q) use ($session) {
                 $q->where('jadwal_posyandu_id', $session->id);
             })
-            ->where('tgl_lahir', '>', Balita::batasLahirSasaran($session->tanggal_sesi))
+            ->sasaranPadaTanggal($session->tanggal_sesi)
             ->get();
 
         foreach ($balitaAbsen as $balita) {
@@ -528,26 +528,8 @@ class JadwalPosyanduService
             ->whereDoesntHave('kunjungans', function ($q) use ($session) {
                 $q->where('jadwal_posyandu_id', $session->id);
             })
-            ->whereHas('kehamilans', function ($q) use ($session) {
-                $q->where('hpht', '<=', $session->tanggal_sesi)
-                  ->where(function ($q2) use ($session) {
-                      $q2->where('status', 'aktif')
-                         ->orWhere(function ($q3) use ($session) {
-                             $q3->where('status', 'selesai')
-                                ->where('tanggal_selesai', '>', $session->tanggal_sesi);
-                         });
-                  });
-            })
-            ->with(['kehamilans' => function ($q) use ($session) {
-                $q->where('hpht', '<=', $session->tanggal_sesi)
-                  ->where(function ($q2) use ($session) {
-                      $q2->where('status', 'aktif')
-                         ->orWhere(function ($q3) use ($session) {
-                             $q3->where('status', 'selesai')
-                                ->where('tanggal_selesai', '>', $session->tanggal_sesi);
-                         });
-                  });
-            }])
+            ->whereHas('kehamilans', fn ($q) => $q->berlangsungPada($session->tanggal_sesi))
+            ->with(['kehamilans' => fn ($q) => $q->berlangsungPada($session->tanggal_sesi)])
             ->get();
 
         foreach ($bumilAbsen as $bumil) {
@@ -566,18 +548,12 @@ class JadwalPosyanduService
 
         $nifasAbsen = IbuHamil::where('posyandu_id', $session->posyandu_id)
             ->whereHas('kehamilans', function ($q) use ($session) {
-                $q->where('status', 'selesai')
-                    ->where('tanggal_selesai', '>=', Carbon::parse($session->tanggal_sesi)->subDays(42))
-                    ->where('tanggal_selesai', '<=', $session->tanggal_sesi)
+                $q->nifasPada($session->tanggal_sesi)
                     ->whereDoesntHave('kunjunganNifas', function ($k) use ($session) {
                         $k->where('jadwal_posyandu_id', $session->id);
                     });
             })
-            ->with(['kehamilans' => function ($q) use ($session) {
-                $q->where('status', 'selesai')
-                    ->where('tanggal_selesai', '>=', Carbon::parse($session->tanggal_sesi)->subDays(42))
-                    ->where('tanggal_selesai', '<=', $session->tanggal_sesi);
-            }])
+            ->with(['kehamilans' => fn ($q) => $q->nifasPada($session->tanggal_sesi)])
             ->get();
 
         foreach ($nifasAbsen as $ibu) {

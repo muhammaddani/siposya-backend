@@ -21,8 +21,9 @@ class UpdateBalitaRequest extends BaseApiRequest
             'nomor_kk' => ['nullable', 'string', 'digits:16'],
             'nama_anak' => ['required', 'string', 'max:255'],
             'anak_ke' => ['required', 'integer', 'min:1'],
-            // Edit diizinkan selama anak masih sasaran bulan ini (belum diluluskan), bukan hanya < 60 bulan hari ini.
-            'tgl_lahir' => ['required', 'date', 'before_or_equal:today', 'after:'.Balita::batasLahirSasaran()->toDateString()],
+            // Edit diizinkan selama anak belum diluluskan (lihat Balita::batasLahirKelulusan),
+            // agar administrasi bulan berjalan tetap bisa dikoreksi.
+            'tgl_lahir' => ['required', 'date', 'before_or_equal:today', 'after:'.Balita::batasLahirKelulusan()->toDateString()],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'usia_hamil' => ['required', 'integer', 'min:20', 'max:45'], // Dalam minggu
             'berat_lahir' => ['nullable', 'numeric', 'min:0.5', 'max:10.0'], // KG

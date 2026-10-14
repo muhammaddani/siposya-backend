@@ -173,7 +173,7 @@ class BalitaControllerTest extends TestCase
         ]);
     }
 
-    public function test_identitas_balita_masih_bisa_diedit_selama_masih_sasaran_bulan_ini()
+    public function test_identitas_balita_masih_bisa_diedit_selama_belum_diluluskan()
     {
         // Genap 60 bulan di tengah bulan ini: masih sasaran (S) dan belum diluluskan,
         // jadi koreksi administrasi bulan ini harus tetap bisa disimpan.

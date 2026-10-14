@@ -340,6 +340,21 @@ class KunjunganBalitaControllerTest extends TestCase
         $response->assertStatus(422);
     }
     
+    public function test_gagal_check_in_jika_balita_sudah_60_bulan_pada_tanggal_sesi()
+    {
+        // Belum diluluskan (lulus awal bulan depan), tetapi pada tanggal sesi sudah 60 bulan.
+        $balita = Balita::factory()->create([
+            'posyandu_id' => $this->posyandu->id,
+            'tgl_lahir' => Carbon::today()->subMonths(60)->format('Y-m-d'),
+        ]);
+
+        $this->actingAs($this->kader, 'sanctum')
+             ->postJson('/api/v1/kunjungan/balita/check-in', ['id' => $balita->id])
+             ->assertStatus(422);
+
+        $this->assertDatabaseMissing('kunjungan_balitas', ['balita_id' => $balita->id]);
+    }
+
     public function test_gagal_check_in_jika_jadwal_tidak_aktif()
     {
         $this->jadwal->update(['status' => 'terjadwal']); // Make it inactive

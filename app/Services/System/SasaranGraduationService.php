@@ -23,15 +23,15 @@ class SasaranGraduationService
     }
 
     /**
-     * Soft delete balita yang sudah bukan sasaran bulan ini (genap 60 bulan pada/ sebelum
-     * awal bulan, lihat Balita::batasLahirSasaran). Scope sistem hanya balita, ibu hamil,
-     * dan nifas; anak prasekolah (60-72 bulan) tidak dilayani.
+     * Soft delete balita yang sudah 60 bulan sejak awal bulan ini (Balita::batasLahirKelulusan),
+     * sehingga tidak bisa lagi menjadi sasaran sesi mana pun. Scope sistem hanya balita,
+     * ibu hamil, dan nifas; anak prasekolah (60-72 bulan) tidak dilayani.
      * Laporan bulan lalu tetap utuh: query dashboard/ekspor memakai withTrashed dan
      * deleted_at > akhir bulan laporan.
      */
     private function graduateBalita()
     {
-        $balitaLulus = Balita::where('tgl_lahir', '<=', Balita::batasLahirSasaran())->get();
+        $balitaLulus = Balita::where('tgl_lahir', '<=', Balita::batasLahirKelulusan()->toDateString())->get();
 
         $count = 0;
         foreach ($balitaLulus as $balita) {
@@ -65,7 +65,7 @@ class SasaranGraduationService
         foreach ($kehamilanOverdue as $kehamilan) {
             $kehamilan->update([
                 'status' => 'lost_to_follow_up',
-                'tanggal_selesai' => Carbon::today(),
+                'tanggal_selesai' => Carbon::today()->toDateString(),
                 'catatan' => 'Sistem: Ditutup otomatis karena usia kehamilan telah melebihi batas toleransi maksimal 12 bulan. Hasil kehamilan tidak diketahui.',
             ]);
             $count++;

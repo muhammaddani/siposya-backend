@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Balita;
 use App\Models\IbuHamil;
+use App\Models\JadwalPosyandu;
 use App\Models\KunjunganBalita;
 use App\Models\KunjunganBumil;
 use App\Models\KunjunganNifas;
@@ -18,98 +19,87 @@ class DashboardService
      */
     public function getStatistikSasaran(array $filters, $user): array
     {
-        $bulan = $filters['bulan'] ?? now()->month;
-        $tahun = $filters['tahun'] ?? now()->year;
-        $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
+        $bulan = (int) ($filters['bulan'] ?? now()->month);
+        $tahun = (int) ($filters['tahun'] ?? now()->year);
+        $acuan = $this->tanggalSesiPerPosyandu($bulan, $tahun);
+        $akhirBulan = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
 
-        $targetDate = $startDate->copy()->endOfMonth();
+        $hitung = [
+            'balitas' => fn ($q) => $this->sasaranPadaTanggalAcuan($q->withTrashed(), $acuan, $akhirBulan, $this->syaratBalita()),
+            'ibuHamils' => fn ($q) => $this->sasaranPadaTanggalAcuan($q->withTrashed(), $acuan, $akhirBulan, $this->syaratBumil()),
+            'ibuHamils as ibu_nifas_count' => fn ($q) => $this->sasaranPadaTanggalAcuan($q->withTrashed(), $acuan, $akhirBulan, $this->syaratNifas()),
+        ];
 
-        $ibuHamilFilter = function ($query) use ($targetDate) {
-            $query->withTrashed()
-                ->where(function ($q) use ($targetDate) {
-                    $q->whereNull('deleted_at')
-                        ->orWhere('deleted_at', '>', $targetDate);
-                })
-                ->whereHas('kehamilans', function ($q) use ($targetDate) {
-                    $q->withTrashed()
-                      ->where(function ($qdel) use ($targetDate) {
-                          $qdel->whereNull('deleted_at')
-                               ->orWhere('deleted_at', '>', $targetDate);
-                      })
-                      ->where('hpht', '<=', $targetDate)
-                      ->where(function ($q2) use ($targetDate) {
-                          $q2->where('status', 'aktif')
-                             ->orWhere(function ($q3) use ($targetDate) {
-                                 $q3->whereIn('status', ['selesai', 'keguguran'])
-                                    ->where('tanggal_selesai', '>=', $targetDate->copy()->startOfMonth());
-                             });
-                      });
-                });
-        };
-
-        $ibuNifasFilter = function ($query) use ($startDate, $targetDate) {
-            $query->withTrashed()
-                ->where(function ($q) use ($targetDate) {
-                    $q->whereNull('deleted_at')
-                        ->orWhere('deleted_at', '>', $targetDate);
-                })
-                ->whereHas('kehamilans', function ($q) use ($startDate, $targetDate) {
-                    $q->withTrashed()
-                        ->where(function ($qdel) use ($targetDate) {
-                            $qdel->whereNull('deleted_at')
-                                 ->orWhere('deleted_at', '>', $targetDate);
-                        })
-                        ->where('status', 'selesai')
-                        ->whereNotNull('tanggal_selesai')
-                        ->whereDate('tanggal_selesai', '<=', $targetDate)
-                        ->whereDate('tanggal_selesai', '>=', $startDate->copy()->subDays(42));
-                });
-        };
-
-        $isGlobal = $user->isGlobalRole();
-
-        if ($isGlobal) {
-            $nagaris = Nagari::withCount([
-                'balitas' => function ($q) use ($targetDate) {
-                    $q->withTrashed()
-                      ->where('tgl_lahir', '<=', $targetDate)
-                      ->where(function ($q2) use ($targetDate) {
-                          $q2->whereNull('deleted_at')
-                             ->orWhere('deleted_at', '>', $targetDate);
-                      })
-                      ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
-                },
-                'ibuHamils' => $ibuHamilFilter,
-                'ibuHamils as ibu_nifas_count' => $ibuNifasFilter,
-            ])->get();
-
+        if ($user->isGlobalRole()) {
             return [
-                'data' => $nagaris,
+                'data' => Nagari::withCount($hitung)->get(),
                 'type' => 'nagari',
             ];
-        } else {
-            $posyanduIds = $user->posyandus->pluck('id')->toArray();
-
-            $posyandus = Posyandu::whereIn('id', $posyanduIds)
-                ->withCount([
-                    'balitas' => function ($q) use ($targetDate) {
-                        $q->withTrashed()
-                          ->where('tgl_lahir', '<=', $targetDate)
-                          ->where(function ($q2) use ($targetDate) {
-                              $q2->whereNull('deleted_at')
-                                 ->orWhere('deleted_at', '>', $targetDate);
-                          })
-                          ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
-                    },
-                    'ibuHamils' => $ibuHamilFilter,
-                    'ibuHamils as ibu_nifas_count' => $ibuNifasFilter,
-                ])->get();
-
-            return [
-                'data' => $posyandus,
-                'type' => 'posyandu',
-            ];
         }
+
+        return [
+            'data' => Posyandu::whereIn('id', $user->posyandus->pluck('id')->toArray())->withCount($hitung)->get(),
+            'type' => 'posyandu',
+        ];
+    }
+
+    /**
+     * Tanggal acuan sasaran tiap posyandu dalam satu bulan = tanggal sesi posyandu yang disetujui.
+     * Umur dan status sasaran dinilai pada tanggal kegiatan, sama dengan aturan check-in dan
+     * pembuatan mangkir saat sesi ditutup, sehingga S dan D memakai definisi yang sama.
+     *
+     * @return array<int, string> posyandu_id => Y-m-d
+     */
+    private function tanggalSesiPerPosyandu(int $bulan, int $tahun): array
+    {
+        return JadwalPosyandu::whereMonth('tanggal_sesi', $bulan)
+            ->whereYear('tanggal_sesi', $tahun)
+            ->where('status_acc', 'disetujui')
+            ->get(['posyandu_id', 'tanggal_sesi'])
+            ->groupBy('posyandu_id')
+            ->map(fn ($sesi) => $sesi->map(fn ($j) => Carbon::parse($j->tanggal_sesi)->toDateString())->min())
+            ->all();
+    }
+
+    /**
+     * Batasi query ke sasaran pada tanggal acuan masing-masing posyandu. Posyandu tanpa sesi
+     * di bulan laporan memakai $tanpaSesi (akhir bulan). Query harus sudah withTrashed().
+     */
+    private function sasaranPadaTanggalAcuan($query, array $acuan, string $tanpaSesi, callable $syarat)
+    {
+        $kolomPosyandu = $query->qualifyColumn('posyandu_id');
+
+        return $query->where(function ($w) use ($acuan, $tanpaSesi, $syarat, $kolomPosyandu) {
+            foreach ($acuan as $posyanduId => $tanggal) {
+                $w->orWhere(fn ($q) => $syarat($q->where($kolomPosyandu, $posyanduId), $tanggal));
+            }
+            $w->orWhere(fn ($q) => $syarat($q->whereNotIn($kolomPosyandu, array_keys($acuan)), $tanpaSesi));
+        });
+    }
+
+    /** Data yang dihapus (lulus/mutasi) setelah tanggal acuan tetap dihitung untuk tanggal itu. */
+    private function belumDihapusPada($query, string $tanggal)
+    {
+        $kolom = $query->qualifyColumn('deleted_at');
+
+        return $query->where(fn ($q) => $q->whereNull($kolom)->orWhereDate($kolom, '>', $tanggal));
+    }
+
+    private function syaratBalita(): callable
+    {
+        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)->sasaranPadaTanggal($tgl);
+    }
+
+    private function syaratBumil(): callable
+    {
+        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)
+            ->whereHas('kehamilans', fn ($k) => $this->belumDihapusPada($k->withTrashed(), $tgl)->berlangsungPada($tgl));
+    }
+
+    private function syaratNifas(): callable
+    {
+        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)
+            ->whereHas('kehamilans', fn ($k) => $this->belumDihapusPada($k->withTrashed(), $tgl)->nifasPada($tgl));
     }
 
     /**
@@ -140,16 +130,11 @@ class DashboardService
         // MENGHITUNG KINERJA BALITA (D/S)
         // ==========================================
         $targetDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth();
+        $acuan = $this->tanggalSesiPerPosyandu((int) $bulan, (int) $tahun);
+        $akhirBulan = $targetDate->toDateString();
 
-        $querySasaranBalita = Balita::withTrashed()
-            ->where('tgl_lahir', '<=', $targetDate)
-            ->where(function ($q) use ($targetDate) {
-                $q->whereNull('deleted_at')
-                    ->orWhere('deleted_at', '>', $targetDate);
-            })
-            // BUGFIX: Kebal dari "Mass-Cleanup" Zombie.
-            // Sasaran = belum 60 bulan pada awal bulan laporan (Balita::batasLahirSasaran).
-            ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
+        // S dinilai pada tanggal sesi tiap posyandu (lihat tanggalSesiPerPosyandu).
+        $querySasaranBalita = $this->sasaranPadaTanggalAcuan(Balita::withTrashed(), $acuan, $akhirBulan, $this->syaratBalita());
 
         if (! $isGlobal || $posyanduId) {
             $querySasaranBalita->whereIn('posyandu_id', $posyanduIds);
@@ -177,26 +162,7 @@ class DashboardService
         // ==========================================
         // MENGHITUNG KINERJA IBU HAMIL (D/S)
         // ==========================================
-        $querySasaranBumil = IbuHamil::withTrashed()
-            ->where(function ($q) use ($targetDate) {
-                $q->whereNull('deleted_at')
-                    ->orWhere('deleted_at', '>', $targetDate);
-            })
-            ->whereHas('kehamilans', function ($q) use ($targetDate) {
-                $q->withTrashed()
-                    ->where(function ($qdel) use ($targetDate) {
-                        $qdel->whereNull('deleted_at')
-                             ->orWhere('deleted_at', '>', $targetDate);
-                    })
-                    ->where('hpht', '<=', $targetDate)
-                    ->where(function ($q2) use ($targetDate) {
-                        $q2->where('status', 'aktif')
-                            ->orWhere(function ($q3) use ($targetDate) {
-                                $q3->whereIn('status', ['selesai', 'keguguran'])
-                                    ->where('tanggal_selesai', '>=', $targetDate->copy()->startOfMonth());
-                            });
-                    });
-            });
+        $querySasaranBumil = $this->sasaranPadaTanggalAcuan(IbuHamil::withTrashed(), $acuan, $akhirBulan, $this->syaratBumil());
 
         if (! $isGlobal || $posyanduId) {
             $querySasaranBumil->whereIn('posyandu_id', $posyanduIds);
@@ -231,24 +197,7 @@ class DashboardService
         // ==========================================
         // MENGHITUNG KINERJA IBU NIFAS (D/S)
         // ==========================================
-        $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth();
-
-        $querySasaranNifas = IbuHamil::withTrashed()
-            ->where(function ($q) use ($targetDate) {
-                $q->whereNull('deleted_at')
-                    ->orWhere('deleted_at', '>', $targetDate);
-            })
-            ->whereHas('kehamilans', function ($q) use ($startDate, $targetDate) {
-                $q->withTrashed()
-                    ->where(function ($qdel) use ($targetDate) {
-                        $qdel->whereNull('deleted_at')
-                             ->orWhere('deleted_at', '>', $targetDate);
-                    })
-                    ->where('status', 'selesai')
-                    ->whereNotNull('tanggal_selesai')
-                    ->whereDate('tanggal_selesai', '<=', $targetDate)
-                    ->whereDate('tanggal_selesai', '>=', $startDate->copy()->subDays(42));
-            });
+        $querySasaranNifas = $this->sasaranPadaTanggalAcuan(IbuHamil::withTrashed(), $acuan, $akhirBulan, $this->syaratNifas());
 
         if (! $isGlobal || $posyanduId) {
             $querySasaranNifas->whereIn('posyandu_id', $posyanduIds);

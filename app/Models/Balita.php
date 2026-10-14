@@ -18,17 +18,37 @@ class Balita extends Model
     use PosyanduTenantScope;
 
     /**
-     * Definisi tunggal sasaran balita: belum genap 60 bulan pada AWAL bulan acuan.
-     * Dipakai bersama oleh S dashboard, daftar belum hadir, auto-mangkir, edit identitas,
-     * dan kelulusan otomatis, sehingga anak yang genap 60 bulan di tengah bulan tetap
-     * dilayani & dihitung sampai akhir bulan itu, lalu diluluskan awal bulan berikutnya.
-     *
-     * Mengembalikan batas tgl_lahir: sasaran jika tgl_lahir > batas ini.
-     * (startOfMonth dulu agar subMonths tidak overflow pada 29-31.)
+     * KELAYAKAN: umur dinilai pada tanggal kegiatan (tanggal sesi posyandu).
+     * Balita adalah sasaran pada tanggal X bila sudah lahir dan umurnya < 60 bulan pada X.
+     * Dipakai bersama oleh check-in, daftar belum hadir, auto-mangkir, dan S dashboard.
      */
-    public static function batasLahirSasaran($tanggalAcuan = null): Carbon
+    public static function batasLahirSasaranPada($tanggal): Carbon
     {
-        return Carbon::parse($tanggalAcuan ?? now())->startOfMonth()->subMonths(60);
+        return Carbon::parse($tanggal)->startOfDay()->subMonthsNoOverflow(60);
+    }
+
+    public function scopeSasaranPadaTanggal($query, $tanggal)
+    {
+        return $query->whereDate('tgl_lahir', '<=', Carbon::parse($tanggal)->toDateString())
+            ->whereDate('tgl_lahir', '>', self::batasLahirSasaranPada($tanggal)->toDateString());
+    }
+
+    public function isSasaranPadaTanggal($tanggal): bool
+    {
+        $lahir = Carbon::parse($this->tgl_lahir)->startOfDay();
+
+        return $lahir->lte(Carbon::parse($tanggal)->startOfDay()) && $lahir->gt(self::batasLahirSasaranPada($tanggal));
+    }
+
+    /**
+     * RETENSI: kapan data diluluskan (soft delete). Anak diluluskan pada awal bulan pertama
+     * di mana ia sudah 60 bulan sejak tanggal 1, sehingga tidak mungkin lagi menjadi sasaran
+     * sesi mana pun di bulan itu. Sampai saat itu identitasnya tetap bisa dikoreksi dan
+     * laporan bulan berjalan tetap utuh.
+     */
+    public static function batasLahirKelulusan(): Carbon
+    {
+        return now()->startOfMonth()->subMonths(60);
     }
 
     /**

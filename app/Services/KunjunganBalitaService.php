@@ -88,6 +88,11 @@ class KunjunganBalitaService
             throw new \Exception('Gagal Mendaftar: Sesi Posyandu belum dibuka oleh Bidan.', 422);
         }
 
+        // Umur dinilai pada tanggal sesi; anak yang sudah 60 bulan belum tentu sudah diluluskan.
+        if (! $balita->isSasaranPadaTanggal($session->tanggal_sesi)) {
+            throw new \Exception('Gagal Mendaftar: anak sudah berusia 60 bulan atau lebih pada tanggal sesi ini, sehingga bukan lagi sasaran balita.', 422);
+        }
+
         $cekKunjungan = KunjunganBalita::where('balita_id', $balita->id)
             ->where('jadwal_posyandu_id', $session->id)
             ->first();
