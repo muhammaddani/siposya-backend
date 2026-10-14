@@ -70,11 +70,11 @@ class SasaranGraduationServiceTest extends TestCase
 
         $this->service->executeGraduation();
 
-        $this->assertDatabaseHas('kehamilans', [
-            'id' => $kehamilanOverdue->id,
-            'status' => 'selesai',
-            'tanggal_selesai' => $hphtOverdue->copy()->addDays(280)->format('Y-m-d 00:00:00')
-        ]);
+        // Hasil kehamilan tidak diketahui: bukan 'selesai' (persalinan), sehingga tidak masuk sasaran nifas.
+        // tanggal_selesai = tanggal sistem menutup, bukan estimasi persalinan.
+        $kehamilanOverdue->refresh();
+        $this->assertSame('lost_to_follow_up', $kehamilanOverdue->status);
+        $this->assertSame(Carbon::today()->format('Y-m-d'), $kehamilanOverdue->tanggal_selesai->format('Y-m-d'));
     }
 
     public function test_negative_case_tidak_menutup_kehamilan_di_bawah_12_bulan()

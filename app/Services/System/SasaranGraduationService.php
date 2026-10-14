@@ -30,7 +30,7 @@ class SasaranGraduationService
      * 1. Kebutuhan penarikan laporan retrospektif tahunan.
      * 2. Pemberian Vitamin A / Obat Cacing yang kadang masih menjangkau usia 6 tahun.
      * 3. Transisi data ke sistem UKS (Usaha Kesehatan Sekolah).
-     * Anak usia 60-71 bulan akan tetap ada di database, tetapi otomatis disaring (exclude) oleh Dashboard dan Kalkulator Z-Score.
+     * Anak usia 60-71 bulan akan tetap ada di database, tetapi otomatis disaring (exclude) oleh Dashboard (S balita memakai batas 60 bulan).
      */
     private function graduateBalita()
     {
@@ -53,6 +53,10 @@ class SasaranGraduationService
      * Tutup otomatis Kehamilan yang melewati 12 bulan (Safety Net).
      * Jika Bidan mengabaikan peringatan merah di dasbor sampai usia kehamilan > 12 bulan,
      * sistem akan menutupnya secara sepihak untuk mencegah "Zombie Kehamilan".
+     *
+     * Hasil kehamilan tidak diketahui (bisa pindah domisili, melahirkan di luar wilayah, dll.),
+     * sehingga statusnya 'lost_to_follow_up', bukan 'selesai'. Status ini tidak dihitung sebagai
+     * persalinan dan tidak masuk sasaran nifas. tanggal_selesai = tanggal sistem menutup.
      */
     private function autoCloseKehamilan()
     {
@@ -65,11 +69,9 @@ class SasaranGraduationService
         $count = 0;
         foreach ($kehamilanOverdue as $kehamilan) {
             $kehamilan->update([
-                'status' => 'selesai',
-                // Set estimasi tanggal melahirkan (HPL = HPHT + 280 hari)
-                // Ini mencegah pencemaran data Dasbor Nifas di bulan terjadinya eksekusi ini.
-                'tanggal_selesai' => $kehamilan->hpht->copy()->addDays(280),
-                'catatan' => 'Sistem: Ditutup otomatis karena usia kehamilan telah melebihi batas toleransi maksimal 12 bulan.',
+                'status' => 'lost_to_follow_up',
+                'tanggal_selesai' => Carbon::today(),
+                'catatan' => 'Sistem: Ditutup otomatis karena usia kehamilan telah melebihi batas toleransi maksimal 12 bulan. Hasil kehamilan tidak diketahui.',
             ]);
             $count++;
         }
