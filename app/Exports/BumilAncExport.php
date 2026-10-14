@@ -93,6 +93,7 @@ class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             'diberikan_tatalaksana_masalah_kesehatan_lainnya',
             'konseling',
             'skrinning_keswa',
+            'mbg',
         ];
     }
 
@@ -125,9 +126,9 @@ class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             $kunjungan->tanggal_anc ? $kunjungan->tanggal_anc->format('Y-m-d') : '',
             '', // tenaga_pemeriksa
             '', // riwayat_imun_tt_terakhir
-            $kunjungan->berat ? str_replace(',', '.', (string) $kunjungan->berat) : '',
-            $kunjungan->tinggi ? str_replace(',', '.', (string) $kunjungan->tinggi) : '',
-            $kunjungan->lila ? str_replace(',', '.', (string) $kunjungan->lila) : '',
+            $this->angka($kunjungan->berat),
+            $this->angka($kunjungan->tinggi),
+            $this->angka($kunjungan->lila),
             $tdCode,
             '', // tfu_anc
             '', // presentasi_janin
@@ -150,6 +151,7 @@ class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             '', // diberikan_tatalaksana_masalah_kesehatan_lainnya
             $kunjungan->edukasi !== null ? ($kunjungan->edukasi ? 1 : 2) : '', // konseling map from edukasi
             '', // skrinning_keswa
+            $kunjungan->mbg === null ? '' : ($kunjungan->mbg ? 1 : 2), // mbg: 1 = Ya, 2 = Tidak (legend template ANC)
         ];
     }
 }

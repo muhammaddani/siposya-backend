@@ -101,12 +101,14 @@ class BumilIdentitasExport extends StringValueBinder implements FromQuery, Shoul
             $this->teks($bumil->no_kk), // no_kk
             $bumil->kehamilanTerbaru?->kehamilan_ke ?? '',
             $this->tanggal($bumil->tanggal_lahir),
-            $bumil->kehamilanTerbaru?->berat_badan_sebelum_hamil ? str_replace(',', '.', (string) $bumil->kehamilanTerbaru->berat_badan_sebelum_hamil) : '',
-            $bumil->tinggi_badan ? str_replace(',', '.', (string) $bumil->tinggi_badan) : '',
-            $bumil->kehamilanTerbaru?->lila_baseline ? str_replace(',', '.', (string) $bumil->kehamilanTerbaru->lila_baseline) : '',
+            $this->angka($bumil->kehamilanTerbaru?->berat_badan_sebelum_hamil),
+            $this->angka($bumil->tinggi_badan),
+            $this->angka($bumil->kehamilanTerbaru?->lila_baseline),
             $bumil->kehamilanTerbaru?->jarak_tahun ?? '',
             $bumil->kehamilanTerbaru?->jarak_bulan ?? '',
             $bumil->kehamilanTerbaru?->hpht ? $bumil->kehamilanTerbaru->hpht->format('Y-m-d') : '',
+            // 8 kolom berikut tidak dikumpulkan di posyandu (posyandu hanya pengumpul data sekunder;
+            // diisi faskes/SIGIZI). Keputusan pengguna 2026-10-15: dibiarkan kosong.
             '', // gol_darah: belum dicatat di SIPOSYA
             '', // rhesus: belum dicatat di SIPOSYA
             $bumil->riwayat_penyakit ?? '',

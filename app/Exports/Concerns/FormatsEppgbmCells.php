@@ -19,6 +19,20 @@ trait FormatsEppgbmCells
         return $value === null ? '' : (string) $value;
     }
 
+    /**
+     * Angka desimal dengan titik dan tanpa nol di belakang (kolom decimal:2 tersimpan '2.50'):
+     * 2.50 -> 2.5, 48.00 -> 48, seperti baris contoh template. Null/kosong menjadi sel kosong.
+     */
+    protected function angka($value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+        $teks = str_replace(',', '.', (string) $value);
+
+        return str_contains($teks, '.') ? rtrim(rtrim($teks, '0'), '.') : $teks;
+    }
+
     /** Tanggal kalender Y-m-d; null/kosong menjadi sel kosong. */
     protected function tanggal($value): string
     {

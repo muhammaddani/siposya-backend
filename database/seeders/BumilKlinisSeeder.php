@@ -91,7 +91,7 @@ class BumilKlinisSeeder extends Seeder
             ]);
 
             // --- Logika untuk Kehamilan yang SEKARANG dan HISTORIS (Berinteraksi dengan JadwalPosyandu) ---
-            foreach ($jadwals as $index => $jadwalHistori) {
+            foreach ($jadwals as $jadwalHistori) {
                 $tglSesi = Carbon::parse($jadwalHistori->tanggal_sesi);
                 
                 // Skip jika jadwal ini terjadi sebelum ibu tersebut hamil (HPHT)
@@ -124,6 +124,12 @@ class BumilKlinisSeeder extends Seeder
                     continue;
                 }
 
+                // Kenaikan berat menurut usia kehamilan pada sesi ini, bukan urutan sesi dalam 60 bulan
+                // histori (dulu +1,2 kg per sesi sejak 5 tahun lalu, sampai 127 kg). Kira-kira 0,5 kg/bulan
+                // di trimester 1 lalu 1,5 kg/bulan: sekitar 10 kg di bulan ke-9.
+                $bulanHamil = (int) $hphtSesi->diffInMonths($tglSesi);
+                $kenaikanBerat = min($bulanHamil, 3) * 0.5 + max($bulanHamil - 3, 0) * 1.5;
+
                 // Kunjungan ANC Biasa
                 KunjunganBumil::create([
                     'ibu_hamil_id' => $bumil->id,
@@ -132,7 +138,7 @@ class BumilKlinisSeeder extends Seeder
                     'tanggal_anc' => $jadwalHistori->tanggal_sesi, 
                     'jenis_kunjungan' => 'posyandu',
                     'status_pelayanan' => 'selesai',
-                    'berat' => $bAwal + ($index * 1.2), 'lila' => $lila, 'tekanan_darah' => $td, 
+                    'berat' => $bAwal + $kenaikanBerat, 'lila' => $lila, 'tekanan_darah' => $td,
                     'mt_bumil_kek' => $isKek, 'ttd_diterima' => 30, 'mbg' => $isKek ? 1 : 0,
                     'mengikuti_kelas_ibu_hamil' => mt_rand(1, 10) > 2,
                     'edukasi' => true, 'rujuk' => $isKek,

@@ -14,7 +14,7 @@ class RoleMiddleware
     public function handle(Request $request, Closure $next, ...$roles): Response
     {
         if (! auth()->check()) {
-            return response()->json(['message' => 'Unauthenticated.'], 401);
+            return response()->json(['success' => false, 'message' => 'Sesi tidak valid atau sudah kadaluarsa.'], 401);
         }
 
         $userRole = auth()->user()->role;

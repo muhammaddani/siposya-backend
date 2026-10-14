@@ -39,7 +39,14 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
                 },
                 'kehamilan.ibu' => function ($q) {
                     $q->withTrashed();
-                }
+                },
+                // Kolom 'tempat': posyandu tempat layanan, tetap terbaca walau sudah dihapus.
+                'jadwalPosyandu' => function ($q) {
+                    $q->withTrashed()->withoutGlobalScope('posyandu_tenant');
+                },
+                'jadwalPosyandu.posyandu' => function ($q) {
+                    $q->withTrashed();
+                },
             ])
             ->whereMonth('tanggal_kunjungan', $this->bulan)
             ->whereYear('tanggal_kunjungan', $this->tahun)
@@ -120,8 +127,13 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             // Tanggal persalinan disimpan di kehamilans.tanggal_selesai (kolom tanggal_persalinan tidak ada)
             $this->tanggal($persalinan?->tanggal_selesai),
             $kunjungan->tanggal_kunjungan ? $kunjungan->tanggal_kunjungan->format('Y-m-d') : '',
-            '', // jenis_tenaga: dikosongkan
-            '', // tempat: tidak ada code standar yang diminta, kosongkan
+            // jenis_tenaga, kesadaran, perdarahan_masif, kejang, syok WAJIB menurut template, tetapi
+            // tidak dikumpulkan di posyandu (pengumpul data sekunder). Keputusan pengguna 2026-10-15:
+            // dibiarkan kosong; petugas melengkapinya di file hasil ekspor sebelum impor.
+            '', // jenis_tenaga
+            // tempat: teks bebas "nama faskes pemeriksa". Diisi nama posyandu tempat layanan
+            // (keputusan pengguna 2026-10-15; posyandu bukan faskes, petugas dapat menggantinya).
+            $kunjungan->jadwalPosyandu?->posyandu?->nama_posyandu ?? '',
             '', // kesadaran
             '', // perdarahan_masif
             '', // kejang
