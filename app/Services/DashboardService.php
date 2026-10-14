@@ -10,6 +10,7 @@ use App\Models\KunjunganBumil;
 use App\Models\KunjunganNifas;
 use App\Models\Nagari;
 use App\Models\Posyandu;
+use App\Models\RiwayatPosyanduSasaran;
 use Carbon\Carbon;
 
 class DashboardService
@@ -26,9 +27,9 @@ class DashboardService
 
         // posyandu_id => jumlah, per kategori (nama atribut dipertahankan untuk FE).
         $jumlah = [
-            'balitas_count' => $this->hitungSasaranPerPosyandu(Balita::class, $this->syaratBalita(), $acuan, $akhirBulan),
-            'ibu_hamils_count' => $this->hitungSasaranPerPosyandu(IbuHamil::class, $this->syaratBumil(), $acuan, $akhirBulan),
-            'ibu_nifas_count' => $this->hitungSasaranPerPosyandu(IbuHamil::class, $this->syaratNifas(), $acuan, $akhirBulan),
+            'balitas_count' => $this->hitungSasaranPerPosyandu('balita', $bulan, $tahun, $acuan, $akhirBulan),
+            'ibu_hamils_count' => $this->hitungSasaranPerPosyandu('bumil', $bulan, $tahun, $acuan, $akhirBulan),
+            'ibu_nifas_count' => $this->hitungSasaranPerPosyandu('nifas', $bulan, $tahun, $acuan, $akhirBulan),
         ];
         $isiJumlah = function ($model, array $posyanduIds) use ($jumlah) {
             foreach ($jumlah as $atribut => $perPosyandu) {
@@ -55,42 +56,102 @@ class DashboardService
     }
 
     /**
-     * S per posyandu: sasaran yang TERCATAT di posyandu itu (riwayat keanggotaan) pada tanggal
-     * acuan posyandu tersebut dan memenuhi $syarat pada tanggal itu. Posyandu tanpa sesi di
-     * bulan laporan memakai $tanpaSesi (akhir bulan). Anak yang pindah di tengah bulan dihitung
-     * di posyandu tempat ia tercatat pada tanggal sesi masing-masing posyandu.
+     * S per posyandu, setiap sasaran dihitung TEPAT SEKALI per bulan (keputusan pengguna):
+     *  1. pernah datang bulan itu (kunjungan kategori ini, bukan mangkir) -> posyandu kunjungan
+     *     TERAKHIR (pindah posyandu biasanya terjadi saat kunjungan; bila datang ke dua posyandu,
+     *     posyandu terakhir yang menjadi tempatnya);
+     *  2. tidak datang -> posyandu tempat ia terdaftar pada AKHIR BULAN (riwayat keanggotaan).
+     * Syarat sasaran (umur, hamil, nifas, belum dihapus) tetap dinilai pada tanggal sesi posyandu
+     * tersebut, atau akhir bulan bila posyandu itu tidak punya sesi.
      *
+     * @param  'balita'|'bumil'|'nifas'  $kategori
      * @return array<int, int> posyandu_id => jumlah
      */
-    private function hitungSasaranPerPosyandu(string $modelClass, callable $syarat, array $acuan, string $tanpaSesi): array
+    private function hitungSasaranPerPosyandu(string $kategori, int $bulan, int $tahun, array $acuan, string $akhirBulan): array
     {
-        $tabel = (new $modelClass)->getTable();
+        [$modelClass, $syarat] = match ($kategori) {
+            'balita' => [Balita::class, $this->syaratBalita()],
+            'bumil' => [IbuHamil::class, $this->syaratBumil()],
+            'nifas' => [IbuHamil::class, $this->syaratNifas()],
+        };
 
-        return $modelClass::withTrashed()
-            // Keanggotaan diambil dari riwayat, bukan posyandu_id saat ini (yang dipakai tenant scope).
+        // sasaran_id => posyandu_id; kunjungan terakhir menimpa keanggotaan akhir bulan.
+        $posyanduSasaran = $this->anggotaPadaTanggal($modelClass, $akhirBulan);
+        foreach ($this->posyanduKunjunganTerakhir($kategori, $bulan, $tahun) as $sasaranId => $posyanduId) {
+            $posyanduSasaran[$sasaranId] = $posyanduId;
+        }
+
+        // Kelompokkan per tanggal acuan agar syarat dinilai dalam satu query.
+        $perTanggal = [];
+        foreach ($posyanduSasaran as $sasaranId => $posyanduId) {
+            $perTanggal[$acuan[$posyanduId] ?? $akhirBulan][] = $sasaranId;
+        }
+        if ($perTanggal === []) {
+            return [];
+        }
+
+        $tabel = (new $modelClass)->getTable();
+        $memenuhi = $modelClass::withTrashed()
             ->withoutGlobalScope('posyandu_tenant')
-            ->join('riwayat_posyandu_sasaran as rp', function ($j) use ($tabel, $modelClass) {
-                $j->on('rp.sasaran_id', '=', "{$tabel}.id")->where('rp.sasaran_type', '=', $modelClass);
-            })
-            ->where(function ($w) use ($acuan, $tanpaSesi, $syarat) {
-                foreach ($acuan as $posyanduId => $tanggal) {
-                    $w->orWhere(fn ($q) => $syarat($this->tercatatPada($q->where('rp.posyandu_id', $posyanduId), $tanggal), $tanggal));
+            ->where(function ($w) use ($perTanggal, $syarat, $tabel) {
+                foreach ($perTanggal as $tanggal => $ids) {
+                    $w->orWhere(fn ($q) => $syarat($q->whereIn("{$tabel}.id", $ids), $tanggal));
                 }
-                $w->orWhere(fn ($q) => $syarat($this->tercatatPada($q->whereNotIn('rp.posyandu_id', array_keys($acuan)), $tanpaSesi), $tanpaSesi));
             })
-            ->groupBy('rp.posyandu_id')
-            ->selectRaw("rp.posyandu_id as posyandu_riwayat, count(distinct {$tabel}.id) as jumlah")
-            ->toBase()
-            ->get()
-            ->mapWithKeys(fn ($r) => [(int) $r->posyandu_riwayat => (int) $r->jumlah])
+            ->pluck("{$tabel}.id");
+
+        $jumlah = [];
+        foreach ($memenuhi as $sasaranId) {
+            $posyanduId = $posyanduSasaran[$sasaranId];
+            $jumlah[$posyanduId] = ($jumlah[$posyanduId] ?? 0) + 1;
+        }
+
+        return $jumlah;
+    }
+
+    /** sasaran_id => posyandu_id tempat sasaran tercatat pada tanggal (riwayat keanggotaan). */
+    private function anggotaPadaTanggal(string $modelClass, string $tanggal): array
+    {
+        return RiwayatPosyanduSasaran::where('sasaran_type', $modelClass)
+            ->whereDate('mulai', '<=', $tanggal)
+            ->where(fn ($q) => $q->whereNull('selesai')->orWhereDate('selesai', '>', $tanggal))
+            ->pluck('posyandu_id', 'sasaran_id')
             ->all();
     }
 
-    /** Baris riwayat (alias rp) yang berlaku pada tanggal: mulai <= tanggal < selesai. */
-    private function tercatatPada($query, string $tanggal)
+    /**
+     * sasaran_id => posyandu_id kunjungan TERAKHIR bulan itu (bukan mangkir; termasuk kunjungan
+     * rumah, yang milik posyandu sesinya). Bulan memakai tanggal kunjungan, sama dengan D.
+     */
+    private function posyanduKunjunganTerakhir(string $kategori, int $bulan, int $tahun): array
     {
-        return $query->whereDate('rp.mulai', '<=', $tanggal)
-            ->where(fn ($q) => $q->whereNull('rp.selesai')->orWhereDate('rp.selesai', '>', $tanggal));
+        [$query, $kolomSasaran, $kolomTanggal] = match ($kategori) {
+            'balita' => [KunjunganBalita::query(), 'kunjungan_balitas.balita_id', 'kunjungan_balitas.tgl_kunjungan'],
+            'bumil' => [KunjunganBumil::query(), 'kunjungan_bumils.ibu_hamil_id', 'kunjungan_bumils.tanggal_anc'],
+            'nifas' => [
+                KunjunganNifas::query()->join('kehamilans as kh', 'kh.id', '=', 'kunjungan_nifas.kehamilan_id'),
+                'kh.ibu_hamil_id',
+                'kunjungan_nifas.tanggal_kunjungan',
+            ],
+        };
+        $tabel = $query->getModel()->getTable();
+
+        $terakhir = [];
+        $query->withoutGlobalScope('posyandu_tenant')
+            ->join('jadwal_posyandus as jp', 'jp.id', '=', "{$tabel}.jadwal_posyandu_id")
+            ->where("{$tabel}.status_pelayanan", '!=', 'mangkir')
+            ->whereMonth($kolomTanggal, $bulan)
+            ->whereYear($kolomTanggal, $tahun)
+            ->orderBy($kolomTanggal)
+            ->orderBy("{$tabel}.id")
+            ->toBase()
+            ->get(["{$kolomSasaran} as sasaran_id", 'jp.posyandu_id as posyandu_id'])
+            // Urut naik tanggal lalu id: baris terakhir per sasaran menimpa yang sebelumnya.
+            ->each(function ($k) use (&$terakhir) {
+                $terakhir[(int) $k->sasaran_id] = (int) $k->posyandu_id;
+            });
+
+        return $terakhir;
     }
 
     /** Jumlahkan S untuk posyandu tertentu, atau semua posyandu bila $posyanduIds null. */
@@ -175,9 +236,9 @@ class DashboardService
         $acuan = $this->tanggalSesiPerPosyandu((int) $bulan, (int) $tahun);
         $akhirBulan = $targetDate->toDateString();
 
-        // S dinilai pada tanggal sesi tiap posyandu, menurut riwayat keanggotaan posyandu.
+        // S: tiap sasaran tepat sekali per bulan (lihat hitungSasaranPerPosyandu).
         $filterPosyandu = (! $isGlobal || $posyanduId) ? $posyanduIds : null;
-        $sasaranBalita = $this->totalSasaran($this->hitungSasaranPerPosyandu(Balita::class, $this->syaratBalita(), $acuan, $akhirBulan), $filterPosyandu);
+        $sasaranBalita = $this->totalSasaran($this->hitungSasaranPerPosyandu('balita', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
 
         $queryDatangBalita = KunjunganBalita::whereMonth('tgl_kunjungan', $bulan)
             ->whereYear('tgl_kunjungan', $tahun)
@@ -200,7 +261,7 @@ class DashboardService
         // ==========================================
         // MENGHITUNG KINERJA IBU HAMIL (D/S)
         // ==========================================
-        $sasaranBumil = $this->totalSasaran($this->hitungSasaranPerPosyandu(IbuHamil::class, $this->syaratBumil(), $acuan, $akhirBulan), $filterPosyandu);
+        $sasaranBumil = $this->totalSasaran($this->hitungSasaranPerPosyandu('bumil', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
 
         $queryDatangBumil = KunjunganBumil::whereMonth('tanggal_anc', $bulan)
             ->whereYear('tanggal_anc', $tahun)
@@ -230,7 +291,7 @@ class DashboardService
         // ==========================================
         // MENGHITUNG KINERJA IBU NIFAS (D/S)
         // ==========================================
-        $sasaranNifas = $this->totalSasaran($this->hitungSasaranPerPosyandu(IbuHamil::class, $this->syaratNifas(), $acuan, $akhirBulan), $filterPosyandu);
+        $sasaranNifas = $this->totalSasaran($this->hitungSasaranPerPosyandu('nifas', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
 
         $queryDatangNifas = KunjunganNifas::whereMonth('tanggal_kunjungan', $bulan)
             ->whereYear('tanggal_kunjungan', $tahun)

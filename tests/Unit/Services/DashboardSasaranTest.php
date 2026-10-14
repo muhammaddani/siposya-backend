@@ -6,10 +6,12 @@ use App\Models\Balita;
 use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
 use App\Models\Kehamilan;
+use App\Models\KunjunganBalita;
 use App\Models\Nagari;
 use App\Models\Posyandu;
 use App\Models\User;
 use App\Services\DashboardService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -102,29 +104,102 @@ class DashboardSasaranTest extends TestCase
         $this->assertSame(1, $hasil['ibu_nifas']['sasaran_s']);
     }
 
-    public function test_sasaran_yang_baru_didaftarkan_setelah_sesi_tidak_dihitung()
+    private function posyanduLain(string $tanggalSesi): array
     {
-        $this->balita('2025-01-01');                                       // terdaftar Januari -> sasaran
-        $this->balita('2025-01-01', null, '2026-08-25 09:00:00');           // didaftarkan setelah sesi 10 Agu
+        $posyandu = Posyandu::factory()->create(['nagari_id' => $this->posyandu->nagari_id]);
+        $sesi = JadwalPosyandu::create(['posyandu_id' => $posyandu->id, 'tanggal_sesi' => $tanggalSesi, 'status_acc' => 'disetujui', 'status' => 'selesai']);
 
-        $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        return [$posyandu, $sesi];
     }
 
-    public function test_anak_pindah_posyandu_dihitung_di_posyandu_tempat_ia_tercatat_pada_tanggal_sesi()
+    private function sesiA(): JadwalPosyandu
     {
-        $posyanduB = Posyandu::factory()->create(['nagari_id' => $this->posyandu->nagari_id]);
-        JadwalPosyandu::create(['posyandu_id' => $posyanduB->id, 'tanggal_sesi' => '2026-08-25', 'status_acc' => 'disetujui', 'status' => 'selesai']);
+        return JadwalPosyandu::where('posyandu_id', $this->posyandu->id)->firstOrFail();
+    }
 
-        // Pindah A -> B tanggal 15 Agustus: tercatat di A saat sesi A (10 Agu) dan di B saat sesi B (25 Agu).
-        $this->travelTo('2026-08-15 08:00:00');
-        $pindah = $this->balita('2025-01-01');
-        $pindah->update(['posyandu_id' => $posyanduB->id]);
-        // Pindah B -> A tanggal 15 Agustus juga: tidak tercatat di A saat 10 Agu, dan sudah keluar dari B sebelum 25 Agu.
-        $sebaliknya = $this->balita('2025-01-01', $posyanduB);
-        $sebaliknya->update(['posyandu_id' => $this->posyandu->id]);
+    private function datang(Balita $balita, JadwalPosyandu $sesi): void
+    {
+        KunjunganBalita::create([
+            'balita_id' => $balita->id, 'jadwal_posyandu_id' => $sesi->id,
+            'tgl_kunjungan' => Carbon::parse($sesi->tanggal_sesi)->toDateString(),
+            'status_pelayanan' => 'selesai', 'jenis_kunjungan' => 'posyandu',
+        ]);
+    }
+
+    private function pindahPada(Balita $balita, Posyandu $tujuan, string $tanggal): void
+    {
+        $this->travelTo($tanggal.' 08:00:00');
+        $balita->update(['posyandu_id' => $tujuan->id]);
         $this->travelBack();
+    }
+
+    // ---- Aturan S (keputusan pengguna): tiap sasaran TEPAT SEKALI per bulan. ----
+
+    public function test_sasaran_yang_didaftarkan_setelah_sesi_tetap_dihitung_karena_terdaftar_akhir_bulan()
+    {
+        $this->balita('2025-01-01');                              // terdaftar Januari
+        $this->balita('2025-01-01', null, '2026-08-25 09:00:00');  // didaftarkan 25 Agu, setelah sesi 10 Agu
+
+        $this->assertSame(2, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+    }
+
+    public function test_datang_tanpa_pindah_dihitung_di_posyandu_tempat_dilayani()
+    {
+        [$posyanduB] = $this->posyanduLain('2026-08-25');
+        $this->datang($this->balita('2025-01-01'), $this->sesiA());
 
         $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['datang_d']);
+        $this->assertSame(0, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
+    }
+
+    public function test_dilayani_di_posyandu_lain_dihitung_di_posyandu_kunjungan_bukan_tempat_terdaftar()
+    {
+        // Terdaftar di A sampai akhir bulan, tetapi bulan ini dilayani di B: S ikut B (D juga di B).
+        [$posyanduB, $sesiB] = $this->posyanduLain('2026-08-25');
+        $this->datang($this->balita('2025-01-01'), $sesiB);
+
+        $this->assertSame(0, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['datang_d']);
+    }
+
+    public function test_pindah_di_luar_kunjungan_tidak_hilang_dan_tidak_ganda()
+    {
+        // Sesi B 5 Agu, sesi A 10 Agu, pindah A -> B tanggal 8 Agu tanpa datang ke mana pun.
+        // Per tanggal sesi, anak ini hilang dari keduanya; kini dihitung sekali di posyandu akhir bulan (B).
+        [$posyanduB] = $this->posyanduLain('2026-08-05');
+        $this->pindahPada($this->balita('2025-01-01'), $posyanduB, '2026-08-08');
+
+        $this->assertSame(0, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
+    }
+
+    public function test_pindah_saat_kunjungan_dihitung_sekali_di_posyandu_tujuan()
+    {
+        // Sesi A 10 Agu, sesi B 5 Agu. Anak dimutasi ke B pada hari sesi B dan dilayani di sana.
+        [$posyanduB, $sesiB] = $this->posyanduLain('2026-08-05');
+        $anak = $this->balita('2025-01-01');
+        $this->pindahPada($anak, $posyanduB, '2026-08-05');
+        $this->datang($anak, $sesiB);
+
+        $this->assertSame(0, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
+    }
+
+    public function test_datang_ke_dua_posyandu_dihitung_di_posyandu_kunjungan_terakhir()
+    {
+        // Dilayani di A (10 Agu), pindah, lalu dilayani di B (25 Agu): S di B saja.
+        // Kunjungan di A tetap menjadi D milik A (pengecualian yang disepakati: D tanpa S).
+        [$posyanduB, $sesiB] = $this->posyanduLain('2026-08-25');
+        $anak = $this->balita('2025-01-01');
+        $this->datang($anak, $this->sesiA());
+        $this->pindahPada($anak, $posyanduB, '2026-08-20');
+        $this->datang($anak, $sesiB);
+
+        $kinerjaA = $this->kinerja($this->posyandu->id)['balita'];
+        $this->assertSame(0, $kinerjaA['sasaran_s']);
+        $this->assertSame(1, $kinerjaA['datang_d']);
         $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
     }
 
