@@ -19,7 +19,8 @@ class SasaranCheckController extends Controller
      * <aside class="notice">Hak Akses: <b>Bidan, Kader</b></aside>
      *
      * Digunakan secara realtime oleh Frontend untuk mendeteksi apakah NIK sudah digunakan, 
-     * dan apakah statusnya aktif atau terhapus (soft-deleted).
+     * dan apakah statusnya aktif atau terhapus (soft-deleted). Nama & posyandu sasaran di luar
+     * posyandu user disamarkan (contoh: "S*** A***", posyandu_id null). Dibatasi 30 permintaan/menit.
      *
      * @urlParam nik string required NIK 16 digit yang ingin dicek. Example: 1301021234567890
      *
@@ -29,8 +30,8 @@ class SasaranCheckController extends Controller
      *     "is_exists": true, 
      *     "tipe_sasaran": "balita", 
      *     "status": "soft_deleted", 
-     *     "nama": "Budi", 
-     *     "posyandu_id": 2 
+     *     "nama": "B***",
+     *     "posyandu_id": null
      *   } 
      * }
      * @response 400 { "success": false, "message": "NIK tidak valid, harus 16 digit angka." }
@@ -44,34 +45,16 @@ class SasaranCheckController extends Controller
             ], 400);
         }
 
-        // Cek di Balita
+        // Pencarian sengaja lintas posyandu (alur mutasi), tetapi identitas sasaran di luar
+        // posyandu user disamarkan agar endpoint ini tidak membocorkan data pribadi.
         $balita = Balita::withoutGlobalScope('posyandu_tenant')->withTrashed()->where('nik', $nik)->first();
         if ($balita) {
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'is_exists' => true,
-                    'tipe_sasaran' => 'balita',
-                    'status' => $balita->trashed() ? 'soft_deleted' : 'aktif',
-                    'nama' => $balita->nama_anak,
-                    'posyandu_id' => $balita->posyandu_id,
-                ]
-            ], 200);
+            return $this->hasilDitemukan('balita', $balita, $balita->nama_anak);
         }
 
-        // Cek di Ibu Hamil
         $bumil = IbuHamil::withoutGlobalScope('posyandu_tenant')->withTrashed()->where('nik', $nik)->first();
         if ($bumil) {
-            return response()->json([
-                'success' => true,
-                'data' => [
-                    'is_exists' => true,
-                    'tipe_sasaran' => 'ibu_hamil',
-                    'status' => $bumil->trashed() ? 'soft_deleted' : 'aktif',
-                    'nama' => $bumil->nama_ibu,
-                    'posyandu_id' => $bumil->posyandu_id,
-                ]
-            ], 200);
+            return $this->hasilDitemukan('ibu_hamil', $bumil, $bumil->nama_ibu);
         }
 
         return response()->json([
@@ -80,5 +63,30 @@ class SasaranCheckController extends Controller
                 'is_exists' => false
             ]
         ], 200);
+    }
+
+    private function hasilDitemukan(string $tipe, $sasaran, ?string $nama)
+    {
+        $posyanduUser = auth()->user()->posyandus->pluck('id')->all();
+        $milikSendiri = in_array($sasaran->posyandu_id, $posyanduUser);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'is_exists' => true,
+                'tipe_sasaran' => $tipe,
+                'status' => $sasaran->trashed() ? 'soft_deleted' : 'aktif',
+                'nama' => $milikSendiri ? $nama : $this->samarkanNama($nama),
+                'posyandu_id' => $milikSendiri ? $sasaran->posyandu_id : null,
+            ],
+        ], 200);
+    }
+
+    /** "Siti Aminah" -> "S*** A***" */
+    private function samarkanNama(?string $nama): string
+    {
+        return collect(preg_split('/\s+/', trim((string) $nama), -1, PREG_SPLIT_NO_EMPTY))
+            ->map(fn ($kata) => mb_strtoupper(mb_substr($kata, 0, 1)).'***')
+            ->implode(' ');
     }
 }
