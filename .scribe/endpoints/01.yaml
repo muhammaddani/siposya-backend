@@ -1,0 +1,1167 @@
+name: '2. Master Data'
+description: |-
+
+  Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/master/nagari
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Daftar Nagari / Desa'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Menampilkan daftar Nagari beserta jumlah Posyandu yang ada di dalamnya.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Data nagari berhasil dimuat.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/master/nagari
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Tambah Nagari'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nama_nagari:
+        custom: []
+        name: nama_nagari
+        description: 'Nama Nagari.'
+        required: true
+        example: Sukamaju
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nama_nagari: Sukamaju
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 201
+        content: '{ "success": true, "message": "Data Nagari berhasil ditambahkan.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Nama nagari sudah ada." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: 'api/v1/master/nagari/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Ubah Nagari'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Nagari.'
+        required: true
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 1
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nama_nagari:
+        custom: []
+        name: nama_nagari
+        description: 'Nama Nagari baru.'
+        required: true
+        example: 'Sukamaju Baru'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nama_nagari: 'Sukamaju Baru'
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Data Nagari berhasil diperbarui.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Nama nagari sudah ada." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - DELETE
+    uri: 'api/v1/master/nagari/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Hapus Nagari'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Nagari.'
+        required: true
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 1
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Data Nagari berhasil dihapus." }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 400
+        content: '{ "success": false, "message": "Gagal menghapus Nagari karena masih terdapat Posyandu terkait." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/master/posyandu
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Daftar Seluruh Posyandu'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Menampilkan daftar posyandu yang ada di seluruh kecamatan (bersifat global dan terbuka).
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters:
+      search:
+        custom: []
+        name: search
+        description: 'nullable Pencarian nama posyandu.'
+        required: false
+        example: Mawar
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      nagari_id:
+        custom: []
+        name: nagari_id
+        description: 'nullable Filter berdasarkan ID Nagari.'
+        required: false
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      page:
+        custom: []
+        name: page
+        description: 'nullable Halaman data (untuk pagination).'
+        required: false
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanQueryParameters:
+      search: Mawar
+      nagari_id: 1
+      page: 1
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Data posyandu berhasil dimuat.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: 'api/v1/master/posyandu/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Detail Posyandu'
+      description: '<aside class="notice">Hak Akses: <b>Semua Role</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Posyandu.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Data posyandu berhasil dimuat.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/master/posyandu
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Tambah Posyandu Baru'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nama_posyandu:
+        custom: []
+        name: nama_posyandu
+        description: 'Nama posyandu.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      alamat_lengkap:
+        custom: []
+        name: alamat_lengkap
+        description: 'Alamat lengkap atau jorong posyandu.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      nagari_id:
+        custom: []
+        name: nagari_id
+        description: 'ID Nagari tempat Posyandu berada.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nama_posyandu: architecto
+      alamat_lengkap: architecto
+      nagari_id: 16
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 201
+        content: '{ "success": true, "message": "Posyandu berhasil ditambahkan.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Data tidak valid." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: 'api/v1/master/posyandu/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Ubah Posyandu'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Posyandu.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nama_posyandu:
+        custom: []
+        name: nama_posyandu
+        description: 'Nama posyandu.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      alamat_lengkap:
+        custom: []
+        name: alamat_lengkap
+        description: 'Alamat lengkap posyandu.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      nagari_id:
+        custom: []
+        name: nagari_id
+        description: 'ID Nagari tempat Posyandu berada.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nama_posyandu: architecto
+      alamat_lengkap: architecto
+      nagari_id: 16
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Posyandu berhasil diubah." }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Data tidak valid." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - DELETE
+    uri: 'api/v1/master/posyandu/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data wilayah administratif Posyandu.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Hapus Posyandu'
+      description: |-
+        <aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>
+        Posyandu tidak bisa dihapus jika masih ada petugas atau data yang terikat.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Posyandu.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Posyandu berhasil dihapus." }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Gagal menghapus. Masih ada data sasaran Balita/Ibu Hamil atau Petugas yang terdaftar di Posyandu ini." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/master/user
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data Pengguna Sistem.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Daftar Akun Petugas'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Admin, Koordinator</b></aside>
+        Menampilkan daftar seluruh akun petugas posyandu.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters:
+      search:
+        custom: []
+        name: search
+        description: 'nullable Pencarian berdasarkan nama atau username.'
+        required: false
+        example: Bidan
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      role:
+        custom: []
+        name: role
+        description: 'nullable Filter berdasarkan role petugas.'
+        required: false
+        example: kader
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      posyandu_id:
+        custom: []
+        name: posyandu_id
+        description: 'nullable Filter berdasarkan penugasan Posyandu.'
+        required: false
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      limit:
+        custom: []
+        name: limit
+        description: 'nullable Batasan jumlah data per halaman.'
+        required: false
+        example: 15
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanQueryParameters:
+      search: Bidan
+      role: kader
+      posyandu_id: 1
+      limit: 15
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Daftar pengguna berhasil dimuat.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/master/user
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data Pengguna Sistem.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Registrasi Akun Petugas Baru'
+      description: |-
+        <aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>
+        Membuat akun baru dan mengaitkannya dengan Posyandu tertentu.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nip:
+        custom: []
+        name: nip
+        description: 'nullable NIP Pegawai.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      username:
+        custom: []
+        name: username
+        description: 'Username unik untuk login.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      password:
+        custom: []
+        name: password
+        description: 'Kata sandi minimal 6 karakter.'
+        required: true
+        example: '|]|{+-'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      nama_lengkap:
+        custom: []
+        name: nama_lengkap
+        description: 'Nama lengkap petugas.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      jenis_kelamin:
+        custom: []
+        name: jenis_kelamin
+        description: 'Jenis kelamin (L/P).'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      no_hp:
+        custom: []
+        name: no_hp
+        description: 'nullable Nomor handphone aktif.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      alamat_lengkap:
+        custom: []
+        name: alamat_lengkap
+        description: 'nullable Alamat lengkap tinggal.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      role:
+        custom: []
+        name: role
+        description: 'Peran petugas (admin/kader/nakes/bidan/petugas_gizi/dll).'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      posyandu_ids:
+        custom: []
+        name: posyandu_ids
+        description: 'nullable Array ID Posyandu tempat bertugas (wajib bagi kader & bidan).'
+        required: false
+        example:
+          - 1
+          - 2
+        type: 'string[]'
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nip: architecto
+      username: architecto
+      password: '|]|{+-'
+      nama_lengkap: architecto
+      jenis_kelamin: architecto
+      no_hp: architecto
+      alamat_lengkap: architecto
+      role: architecto
+      posyandu_ids:
+        - 1
+        - 2
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 201
+        content: '{ "success": true, "message": "Akun berhasil dibuat.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Data tidak valid." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: 'api/v1/master/user/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data Pengguna Sistem.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Detail Akun Petugas'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Pengguna.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Detail pengguna berhasil dimuat.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: 'api/v1/master/user/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data Pengguna Sistem.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Revisi Akun Petugas'
+      description: |-
+        <aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>
+        Dapat mengubah role dan memindahkan penempatan Posyandu petugas.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Pengguna.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nip:
+        custom: []
+        name: nip
+        description: 'nullable NIP Pegawai.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      username:
+        custom: []
+        name: username
+        description: 'Username unik untuk login.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      password:
+        custom: []
+        name: password
+        description: 'nullable Kosongkan jika tidak ingin ganti password.'
+        required: false
+        example: '|]|{+-'
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      nama_lengkap:
+        custom: []
+        name: nama_lengkap
+        description: 'Nama lengkap petugas.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      jenis_kelamin:
+        custom: []
+        name: jenis_kelamin
+        description: 'Jenis kelamin (L/P).'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      no_hp:
+        custom: []
+        name: no_hp
+        description: 'nullable Nomor handphone aktif.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      alamat_lengkap:
+        custom: []
+        name: alamat_lengkap
+        description: 'nullable Alamat lengkap tinggal.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: true
+        deprecated: false
+      role:
+        custom: []
+        name: role
+        description: 'Peran petugas.'
+        required: true
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+      posyandu_ids:
+        custom: []
+        name: posyandu_ids
+        description: 'nullable Array ID Posyandu tempat bertugas.'
+        required: false
+        example:
+          - architecto
+        type: 'string[]'
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nip: architecto
+      username: architecto
+      password: '|]|{+-'
+      nama_lengkap: architecto
+      jenis_kelamin: architecto
+      no_hp: architecto
+      alamat_lengkap: architecto
+      role: architecto
+      posyandu_ids:
+        - architecto
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Akun berhasil diperbarui.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Data tidak valid." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - DELETE
+    uri: 'api/v1/master/user/{id}'
+    metadata:
+      custom: []
+      groupName: '2. Master Data'
+      groupDescription: |-
+
+        Endpoint tertutup khusus Admin untuk mengelola data Pengguna Sistem.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Hapus Akun Petugas'
+      description: '<aside class="warning">Hak Akses: <b>Admin Mutlak</b></aside>'
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters:
+      id:
+        custom: []
+        name: id
+        description: 'ID Pengguna.'
+        required: true
+        example: 16
+        type: integer
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanUrlParameters:
+      id: 16
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Akun pengguna berhasil dihapus." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null

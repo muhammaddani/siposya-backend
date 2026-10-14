@@ -1,0 +1,405 @@
+<?php
+
+namespace Tests\Feature\Api\Sasaran;
+
+use App\Models\IbuHamil;
+use App\Models\Kehamilan;
+use App\Models\Nagari;
+use App\Models\Posyandu;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class IbuHamilControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        
+        $this->nagari = Nagari::factory()->create();
+        $this->posyandu = Posyandu::factory()->create(['nagari_id' => $this->nagari->id]);
+        $this->posyanduLain = Posyandu::factory()->create(['nagari_id' => $this->nagari->id]);
+
+        $this->bidan = User::factory()->create(['role' => 'bidan']);
+        $this->bidan->posyandus()->attach($this->posyandu->id);
+        
+        $this->kader = User::factory()->create(['role' => 'kader']);
+        $this->kader->posyandus()->attach($this->posyandu->id);
+        
+        $this->admin = User::factory()->create(['role' => 'admin']);
+    }
+
+    public function test_can_get_list_ibu_hamil_with_pagination_and_filter()
+    {
+        IbuHamil::factory(3)->create(['posyandu_id' => $this->posyandu->id]);
+        IbuHamil::factory(2)->create(['posyandu_id' => $this->posyanduLain->id]);
+
+        // Kader sees only 3
+        $responseKader = $this->actingAs($this->kader, 'sanctum')->getJson('/api/v1/sasaran/bumil');
+        $responseKader->assertStatus(200)
+            ->assertJsonCount(3, 'data.data');
+
+        // Admin sees all 5
+        $responseAdmin = $this->actingAs($this->admin, 'sanctum')->getJson('/api/v1/sasaran/bumil');
+        $responseAdmin->assertStatus(200)
+            ->assertJsonCount(5, 'data.data');
+    }
+
+    public function test_bidan_can_store_ibu_hamil()
+    {
+        $payload = [
+            'nik' => '1301021234567800',
+            'no_kk' => '1301021234567800',
+            'nama_ibu' => 'Ibu Test',
+            'tanggal_lahir' => now()->subYears(25)->format('Y-m-d'),
+            'tinggi_badan' => 160.5,
+            'nik_suami' => '1301021234567801',
+            'nama_suami' => 'Suami Test',
+            'no_telp' => '08123456789',
+            'alamat_lengkap' => 'Alamat Bumil',
+            'nagari_id' => $this->nagari->id,
+            'posyandu_id' => $this->posyandu->id,
+            
+            // Tambahan untuk store kehamilan (dari StoreIbuHamilRequest)
+            'kehamilan_ke' => 1,
+            'berat_badan_sebelum_hamil' => 55,
+            'lila_baseline' => 24,
+            'hpht_pendaftaran' => now()->subMonths(2)->format('Y-m-d'),
+            'kepemilikan_buku_kia' => true,
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil', $payload);
+
+        $response->assertStatus(201)
+                 ->assertJsonPath('data.nama_ibu', 'Ibu Test');
+
+        $this->assertDatabaseHas('ibu_hamils', ['nik' => '1301021234567800']);
+        $this->assertDatabaseHas('kehamilans', ['kehamilan_ke' => 1, 'status' => 'aktif']);
+    }
+
+    public function test_kader_can_store_ibu_hamil()
+    {
+        $payload = [
+            'nik' => '1301021234567811',
+            'no_kk' => '1301021234567800',
+            'nama_ibu' => 'Ibu Kader',
+            'tanggal_lahir' => now()->subYears(25)->format('Y-m-d'),
+            'tinggi_badan' => 160.5,
+            'nik_suami' => '1301021234567801',
+            'nama_suami' => 'Suami Test',
+            'no_telp' => '08123456789',
+            'alamat_lengkap' => 'Alamat Bumil',
+            'nagari_id' => $this->nagari->id,
+            'posyandu_id' => $this->posyandu->id,
+            
+            // Tambahan untuk store kehamilan (dari StoreIbuHamilRequest)
+            'kehamilan_ke' => 1,
+            'berat_badan_sebelum_hamil' => 55,
+            'lila_baseline' => 24,
+            'hpht_pendaftaran' => now()->subMonths(2)->format('Y-m-d'),
+            'kepemilikan_buku_kia' => true,
+        ];
+
+        $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/sasaran/bumil', $payload);
+
+        $response->assertStatus(201)
+                 ->assertJsonPath('data.nama_ibu', 'Ibu Kader');
+    }
+
+    public function test_can_show_ibu_hamil_detail()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->getJson('/api/v1/sasaran/bumil/' . $bumil->id);
+
+        $response->assertStatus(200)
+                 ->assertJsonPath('data.id', $bumil->id);
+    }
+
+    public function test_can_update_ibu_hamil()
+    {
+        $bumil = IbuHamil::factory()->create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_lahir' => now()->subYears(25)->format('Y-m-d')
+        ]);
+
+        $payload = [
+            'nik' => $bumil->nik,
+            'no_kk' => $bumil->no_kk,
+            'nama_ibu' => 'Nama Baru Update',
+            'tanggal_lahir' => $bumil->tanggal_lahir->format('Y-m-d'),
+            'tinggi_badan' => $bumil->tinggi_badan,
+            'alamat_lengkap' => $bumil->alamat_lengkap ?? 'Alamat Update',
+            'nagari_id' => $bumil->nagari_id,
+            'posyandu_id' => $bumil->posyandu_id,
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id, $payload);
+
+        $response->assertStatus(200)
+                 ->assertJsonPath('data.nama_ibu', 'Nama Baru Update');
+
+        $this->assertDatabaseHas('ibu_hamils', [
+            'id' => $bumil->id,
+            'nama_ibu' => 'Nama Baru Update'
+        ]);
+    }
+
+    public function test_bidan_can_destroy_ibu_hamil()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id);
+
+        $response->assertStatus(200);
+        $this->assertSoftDeleted('ibu_hamils', ['id' => $bumil->id]);
+    }
+
+    public function test_kader_cannot_destroy_ibu_hamil()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id);
+
+        $response->assertStatus(403);
+    }
+
+    public function test_can_restore_and_mutasi_ibu_hamil()
+    {
+        // Create in a posyandu the bidan DOES NOT have access to,
+        // so that the current Controller (with withoutGlobalScopes) can find it.
+        $bumil = IbuHamil::factory()->create([
+            'posyandu_id' => $this->posyanduLain->id,
+            'nik' => '1301021234567800',
+        ]);
+        $bumil->delete();
+
+        $payload = [
+            'nik' => '1301021234567800',
+            'posyandu_id' => $this->posyandu->id, // Bidan wants to register to her posyandu
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil/restore-mutasi', $payload);
+
+        $response->assertStatus(200);
+        $this->assertDatabaseHas('ibu_hamils', [
+            'id' => $bumil->id,
+            'posyandu_id' => $this->posyandu->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_can_view_riwayat_ibu_hamil()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->getJson('/api/v1/sasaran/bumil/' . $bumil->id . '/riwayat');
+
+        $response->assertStatus(200)
+                 ->assertJsonStructure(['data' => ['kehamilans']]);
+    }
+
+    public function test_bidan_can_tambah_kehamilan()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $payload = [
+            'kehamilan_ke' => 1,
+            'berat_badan_sebelum_hamil' => 55.5,
+            'lila_baseline' => 24,
+            'hpht_pendaftaran' => now()->subMonths(1)->format('Y-m-d'),
+            'kepemilikan_buku_kia' => true,
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil/' . $bumil->id . '/kehamilan', $payload);
+
+        $response->assertStatus(201)
+                 ->assertJsonPath('data.kehamilan_ke', 1);
+                 
+        $this->assertDatabaseHas('kehamilans', [
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1
+        ]);
+    }
+
+    public function test_bidan_can_tutup_kehamilan()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        
+        // Simulasikan kehamilan_aktif
+        \DB::table('kehamilans')->insert([
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1,
+            'status' => 'aktif',
+            'hpht' => now()->subMonths(9)->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'status' => 'selesai',
+            'tanggal_selesai' => now()->format('Y-m-d'),
+            'persalinan_ke' => 1,
+            'tempat_persalinan' => 'puskesmas',
+            'catatan' => 'Lahir normal tanpa komplikasi',
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id . '/tutup-kehamilan', $payload);
+
+        $response->assertStatus(200)
+                 ->assertJsonPath('data.kehamilan_aktif', null);
+                 
+        $this->assertDatabaseHas('kehamilans', [
+            'ibu_hamil_id' => $bumil->id,
+            'status' => 'selesai'
+        ]);
+    }
+
+    public function test_bidan_can_get_overdue_bumil()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        
+        // Simulasikan kehamilan overdue (10 bulan)
+        \DB::table('kehamilans')->insert([
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1,
+            'status' => 'aktif',
+            'hpht' => now()->subMonths(10)->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->getJson('/api/v1/sasaran/bumil/overdue');
+
+        $response->assertStatus(200)
+                 ->assertJsonPath('data.0.id', $bumil->id);
+    }
+
+    public function test_role_selain_bidan_ditolak_akses_daftar_bumil_overdue()
+    {
+        $response = $this->actingAs($this->kader, 'sanctum')->getJson('/api/v1/sasaran/bumil/overdue');
+        $response->assertStatus(403);
+        
+        $responseAdmin = $this->actingAs($this->admin, 'sanctum')->getJson('/api/v1/sasaran/bumil/overdue');
+        $responseAdmin->assertStatus(403);
+    }
+
+    public function test_store_ibu_hamil_gagal_jika_validasi_kosong()
+    {
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil', []);
+
+        $response->assertStatus(422)
+                 ->assertJsonValidationErrors(['nik', 'nama_ibu', 'tanggal_lahir']);
+    }
+
+    public function test_tambah_kehamilan_gagal_jika_validasi_kosong()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil/' . $bumil->id . '/kehamilan', []);
+
+        $response->assertStatus(422)
+                 ->assertJsonValidationErrors(['kehamilan_ke', 'hpht_pendaftaran']);
+    }
+
+    public function test_tambah_kehamilan_gagal_jika_masih_ada_kehamilan_aktif()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        
+        \DB::table('kehamilans')->insert([
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1,
+            'status' => 'aktif',
+            'hpht' => now()->subMonths(2)->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'kehamilan_ke' => 2,
+            'hpht_pendaftaran' => now()->format('Y-m-d'),
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil/' . $bumil->id . '/kehamilan', $payload);
+
+        $response->assertStatus(422);
+    }
+
+    public function test_tutup_kehamilan_gagal_jika_tidak_ada_kehamilan_aktif()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $payload = [
+            'status' => 'selesai',
+            'tanggal_selesai' => now()->format('Y-m-d'),
+            'persalinan_ke' => 1,
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id . '/tutup-kehamilan', $payload);
+
+        $response->assertStatus(422);
+    }
+
+    public function test_bidan_cannot_store_ibu_hamil_di_posyandu_lain()
+    {
+        $payload = [
+            'nik' => '1301021234567899',
+            'no_kk' => '1301021234567800',
+            'nama_ibu' => 'Ibu Test',
+            'tanggal_lahir' => now()->subYears(25)->format('Y-m-d'),
+            'tinggi_badan' => 160.5,
+            'nik_suami' => '1301021234567801',
+            'nama_suami' => 'Suami Test',
+            'no_telp' => '08123456789',
+            'alamat_lengkap' => 'Alamat Bumil',
+            'nagari_id' => $this->nagari->id,
+            'posyandu_id' => $this->posyanduLain->id, // Bidan tidak punya akses ke sini
+            
+            // Tambahan untuk store kehamilan (dari StoreIbuHamilRequest)
+            'kehamilan_ke' => 1,
+            'berat_badan_sebelum_hamil' => 55,
+            'lila_baseline' => 24,
+            'hpht_pendaftaran' => now()->subMonths(2)->format('Y-m-d'),
+            'kepemilikan_buku_kia' => true,
+        ];
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil', $payload);
+
+        $response->assertStatus(422)
+                 ->assertJsonValidationErrors(['posyandu_id']);
+    }
+
+    public function test_role_selain_bidan_dan_kader_ditolak_mendaftarkan_ibu_hamil()
+    {
+        $payload = [
+            'nik' => '1301021234567800',
+            'no_kk' => '1301021234567800',
+            'nama_ibu' => 'Ibu Test',
+            'tanggal_lahir' => now()->subYears(25)->format('Y-m-d'),
+            'alamat_lengkap' => 'Alamat Bumil',
+            'nagari_id' => $this->nagari->id,
+            'posyandu_id' => $this->posyandu->id,
+            'kehamilan_ke' => 1,
+            'hpht_pendaftaran' => now()->subMonths(2)->format('Y-m-d'),
+        ];
+
+        $unauthorizedRoles = ['admin', 'kepala_puskesmas', 'koordinator_imunisasi', 'koordinator_gizi', 'nakes', 'petugas_gizi'];
+
+        foreach ($unauthorizedRoles as $role) {
+            $user = User::factory()->create(['role' => $role]);
+            $response = $this->actingAs($user, 'sanctum')->postJson('/api/v1/sasaran/bumil', $payload);
+            $response->assertStatus(403);
+        }
+    }
+
+    public function test_admin_ditolak_menghapus_ibu_hamil()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+
+        $response = $this->actingAs($this->admin, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id);
+
+        $response->assertStatus(403);
+    }
+}

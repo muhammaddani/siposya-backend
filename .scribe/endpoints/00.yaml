@@ -1,0 +1,442 @@
+name: '1. Autentikasi & Profil'
+description: |-
+
+  Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/auth/login
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Login Pengguna'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Publik (Tanpa Token)</b></aside>
+
+        Autentikasi pengguna menggunakan kredensial (Username & Password).
+        Endpoint ini tidak memerlukan token (Public). Mengembalikan Bearer Token untuk akses selanjutnya.
+      authenticated: false
+      deprecated: false
+    headers:
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      username:
+        custom: []
+        name: username
+        description: 'Username kader/bidan/nakes/admin.'
+        required: true
+        example: bidan_rani
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      password:
+        custom: []
+        name: password
+        description: 'Kata sandi pengguna.'
+        required: true
+        example: secret123
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      username: bidan_rani
+      password: secret123
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Login berhasil.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 401
+        content: '{ "success": false, "message": "Username atau password salah." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth: []
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/auth/me
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Cek Profil (Me)'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Mengambil informasi lengkap profil pengguna yang sedang login saat ini.
+        Sudah termasuk relasi Posyandu dan Nagari tempat petugas ditugaskan.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/auth/logout
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Logout (Keluar)'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Menghancurkan token pengguna saat ini. Pengguna harus login ulang setelah memanggil endpoint ini.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      reason:
+        custom: []
+        name: reason
+        description: 'nullable Alasan logout (manual/idle_timeout). Default: manual.'
+        required: false
+        example: manual
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      reason: manual
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Logout berhasil." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - POST
+    uri: api/v1/auth/logout-all
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Logout Semua Perangkat'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Menghancurkan seluruh token pengguna yang aktif di semua perangkat.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Berhasil keluar dari semua perangkat." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: api/v1/auth/profile
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Ubah Profil'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Memperbarui profil pengguna yang sedang login.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      nama_lengkap:
+        custom: []
+        name: nama_lengkap
+        description: 'Nama lengkap pengguna.'
+        required: true
+        example: 'Bidan Rani'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      username:
+        custom: []
+        name: username
+        description: 'Username untuk login. Harus unik.'
+        required: true
+        example: bidan_rani
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      nip:
+        custom: []
+        name: nip
+        description: 'nullable NIP pegawai jika ada.'
+        required: false
+        example: '198001012005012001'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      jenis_kelamin:
+        custom: []
+        name: jenis_kelamin
+        description: 'nullable Jenis kelamin (L/P).'
+        required: false
+        example: P
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      no_hp:
+        custom: []
+        name: no_hp
+        description: 'nullable Nomor handphone.'
+        required: false
+        example: '081234567890'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      alamat_lengkap:
+        custom: []
+        name: alamat_lengkap
+        description: 'nullable Alamat tempat tinggal.'
+        required: false
+        example: architecto
+        type: string
+        enumValues: []
+        exampleWasSpecified: false
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      nama_lengkap: 'Bidan Rani'
+      username: bidan_rani
+      nip: '198001012005012001'
+      jenis_kelamin: P
+      no_hp: '081234567890'
+      alamat_lengkap: architecto
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Profil berhasil diperbarui.", "data": {} }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Data tidak valid." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
+  -
+    custom: []
+    httpMethods:
+      - PUT
+    uri: api/v1/auth/password
+    metadata:
+      custom: []
+      groupName: '1. Autentikasi & Profil'
+      groupDescription: |-
+
+        Endpoint dasar untuk proses otentikasi (login/logout) dan manajemen sesi pengguna.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Ubah Kata Sandi'
+      description: |-
+        <aside class="notice">Hak Akses: <b>Semua Role</b></aside>
+
+        Mengganti kata sandi pengguna yang sedang login.
+        Diperlukan konfirmasi kata sandi baru (`new_password_confirmation`).
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters: []
+    cleanQueryParameters: []
+    bodyParameters:
+      current_password:
+        custom: []
+        name: current_password
+        description: 'Kata sandi saat ini.'
+        required: true
+        example: secret123
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      new_password:
+        custom: []
+        name: new_password
+        description: 'Kata sandi baru (min 6 karakter).'
+        required: true
+        example: newsecret123
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      new_password_confirmation:
+        custom: []
+        name: new_password_confirmation
+        description: 'Konfirmasi kata sandi baru.'
+        required: true
+        example: newsecret123
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanBodyParameters:
+      current_password: secret123
+      new_password: newsecret123
+      new_password_confirmation: newsecret123
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Password berhasil diubah." }'
+        headers: []
+        description: ''
+      -
+        custom: []
+        status: 422
+        content: '{ "success": false, "message": "Password lama salah." }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null

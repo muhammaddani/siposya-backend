@@ -1,0 +1,105 @@
+<?php
+
+namespace App\Exports;
+
+use App\Models\Balita;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
+
+class BalitaIdentitasExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
+{
+    protected $bulan;
+
+    protected $tahun;
+
+    protected $posyanduId;
+
+    // Menerima parameter bulan dan tahun dari Controller
+    public function __construct($bulan, $tahun, $posyanduId = null)
+    {
+        $this->bulan = $bulan;
+        $this->tahun = $tahun;
+        $this->posyanduId = $posyanduId;
+    }
+
+    private $rowNumber = 0;
+
+    // 1. Ambil datanya (Menggunakan Query agar memori tidak jebol)
+    public function query()
+    {
+        $query = Balita::withTrashed()
+            ->whereMonth('created_at', $this->bulan)
+            ->whereYear('created_at', $this->tahun);
+
+        // Filter berdasarkan posyandu_id jika parameter tersebut ada
+        if ($this->posyanduId) {
+            $query->where('posyandu_id', $this->posyanduId);
+        }
+
+        return $query;
+    }
+
+    // 2. Tentukan Judul Kolom (Sesuai persis dengan template excel e-PPGBM)
+    public function headings(): array
+    {
+        return [
+            'No',
+            'anak_ke',
+            'tgl_lahir',
+            'jenis_kelamin',
+            'nomor_KK',
+            'NIK',
+            'nama_anak',
+            'usia_hamil',
+            'berat_lahir',
+            'panjang_lahir',
+            'lingkar_kepala_lahir',
+            'kia',
+            'kia_bayi_kecil',
+            'imd',
+            'nama_ortu',
+            'nik_ortu',
+            'hp_ortu',
+            'alamat',
+            'rt',
+            'rw',
+            'hapus',
+            'pindah',
+        ];
+    }
+
+    // 3. Petakan Data per Baris
+    public function map($balita): array
+    {
+        $this->rowNumber++;
+
+        return [
+            $this->rowNumber,
+            $balita->anak_ke,
+            $balita->tgl_lahir,
+            $balita->jenis_kelamin === 'L' ? 'Laki-laki' : 'Perempuan',
+            "'".$balita->nomor_kk,
+            "'".$balita->nik,
+            strtoupper($balita->nama_anak),
+            $balita->usia_hamil,
+            $balita->berat_lahir ? str_replace(',', '.', (string) $balita->berat_lahir) : '',
+            $balita->panjang_lahir ? str_replace(',', '.', (string) $balita->panjang_lahir) : '',
+            $balita->lingkar_kepala_lahir ? str_replace(',', '.', (string) $balita->lingkar_kepala_lahir) : '',
+            $balita->punya_buku_kia === null ? '' : ($balita->punya_buku_kia ? 'Ya' : 'Tidak'),
+            $balita->kia_bayi_kecil === null ? '' : ($balita->kia_bayi_kecil ? 'Ya' : 'Tidak'),
+            $balita->imd === null ? '' : ($balita->imd ? 'Ya' : 'Tidak'),
+            strtoupper($balita->nama_ortu),
+            "'".$balita->nik_ortu,
+            $balita->hp_ortu ? "'".$balita->hp_ortu : '',
+            $balita->alamat_lengkap,
+            '', // rt
+            '', // rw
+            '', // hapus
+            '', // pindah
+        ];
+    }
+}

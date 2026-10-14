@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Traits\PosyanduTenantScope;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
+
+class KunjunganBalita extends Model
+{
+    use LogsActivity, SoftDeletes;
+    use PosyanduTenantScope;
+
+    protected $fillable = [
+        'jadwal_posyandu_id',
+        'balita_id',
+        'tgl_kunjungan',
+        'status_pelayanan',
+        'jenis_kunjungan',
+
+        'berat', 'tinggi', 'lila', 'lingkar_kepala', 'cara_ukur', 'pitting_edema',
+
+        'vit_a', 'imunisasi', 'detail_imunisasi', 'obat_cacing', 'rujuk',
+        'checklist_perkembangan_lengkap', 'catatan_kesehatan',
+
+        'asi_eksklusif', 'mt_pangan_lokal', 'mpasi_mbs_prohe',
+        'mbg', 'kelas_ibu_balita', 'edukasi',
+
+        'kader_pendaftaran_id', 'kader_pengukur_id', 'kader_pencatat_id',
+        'nakes_tindakan_id', 'kader_penyuluh_id',
+    ];
+
+    protected $casts = [
+        'tgl_kunjungan' => 'date',
+
+        'vit_a' => 'boolean',
+        'imunisasi' => 'boolean',
+        'checklist_perkembangan_lengkap' => 'boolean',
+        'obat_cacing' => 'boolean',
+        'rujuk' => 'boolean',
+
+        'asi_eksklusif' => 'boolean',
+        'mt_pangan_lokal' => 'boolean',
+        'mpasi_mbs_prohe' => 'boolean',
+        'mbg' => 'boolean',
+        'kelas_ibu_balita' => 'boolean',
+        'edukasi' => 'boolean',
+    ];
+
+    // Preserve Frontend API compatibility by appending nik_balita
+    protected $appends = ['nik_balita'];
+
+    public function getNikBalitaAttribute()
+    {
+        return $this->balita ? $this->balita->nik : null;
+    }
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontSubmitEmptyLogs();
+    }
+
+    public function balita(): BelongsTo
+    {
+        return $this->belongsTo(Balita::class)->withTrashed();
+    }
+
+    public function kaderPendaftaran(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kader_pendaftaran_id');
+    }
+
+    public function kaderPengukur(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kader_pengukur_id');
+    }
+
+    public function nakesTindakan(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'nakes_tindakan_id');
+    }
+
+    public function kaderPencatat(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kader_pencatat_id');
+    }
+
+    public function kaderPenyuluh(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'kader_penyuluh_id');
+    }
+
+    public function jadwalPosyandu(): BelongsTo
+    {
+        return $this->belongsTo(JadwalPosyandu::class, 'jadwal_posyandu_id');
+    }
+}

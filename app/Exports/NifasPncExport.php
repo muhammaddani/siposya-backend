@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Exports;
+
+use App\Models\KunjunganNifas;
+use Maatwebsite\Excel\Concerns\FromQuery;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
+
+class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping
+{
+    protected $bulan;
+
+    protected $tahun;
+
+    protected $posyanduId;
+
+    public function __construct($bulan, $tahun, $posyanduId = null)
+    {
+        $this->bulan = $bulan;
+        $this->tahun = $tahun;
+        $this->posyanduId = $posyanduId;
+    }
+
+    private $rowNumber = 0;
+
+    public function query()
+    {
+        $query = KunjunganNifas::query()
+            ->with([
+                'kehamilan' => function ($q) {
+                    $q->withTrashed();
+                },
+                'kehamilan.ibu' => function ($q) {
+                    $q->withTrashed();
+                }
+            ])
+            ->whereMonth('tanggal_kunjungan', $this->bulan)
+            ->whereYear('tanggal_kunjungan', $this->tahun)
+            ->where('status_pelayanan', 'selesai');
+
+        if ($this->posyanduId) {
+            $query->whereHas('jadwalPosyandu', function ($q) {
+                $q->where('posyandu_id', $this->posyanduId);
+            });
+        }
+
+        return $query;
+    }
+
+    public function headings(): array
+    {
+        return [
+            'NIK',
+            'tanggal_melahirkan',
+            'tanggal_kunjungan',
+            'jenis_tenaga',
+            'tempat',
+            'kesadaran',
+            'perdarahan_masif',
+            'kejang',
+            'syok',
+            'frekuensi_pernafasan',
+            'frekuensi_nadi',
+            'tekanan_darah',
+            'suhu_tubuh',
+            'tanda_infeksi_perineum',
+            'tanda_infeksi_jahitan_sc',
+            'kondisi_payudara',
+            'kontraksi_uterus',
+            'warna_lokhia',
+            'lokhia_berbau',
+            'produksi_asi',
+            'buang_air_kecil',
+            'buang_air_besar',
+            'konseling_perawatan_bbl',
+            'mood',
+            'wajah_bengkak',
+            'kaki_bengkak',
+            'tangan_bengkak',
+            'diberikan_ttd',
+            'diberikan_mms',
+            'diberikan_vit_a',
+            'dicatat_buku_kia',
+            'terapi_tindakan',
+            'dirujuk',
+        ];
+    }
+
+    public function map($kunjungan): array
+    {
+        $this->rowNumber++;
+
+        $ibu = $kunjungan->kehamilan->ibu ?? null;
+        $persalinan = $kunjungan->kehamilan ?? null;
+
+        $tdCode = '';
+        if ($kunjungan->tekanan_darah) {
+            $parts = explode('/', $kunjungan->tekanan_darah);
+            if (count($parts) > 0 && is_numeric($parts[0])) {
+                $sistol = (int) $parts[0];
+                if ($sistol < 90) {
+                    $tdCode = 1; // Hipotensi
+                } elseif ($sistol >= 140) {
+                    $tdCode = 3; // Hipertensi
+                } else {
+                    $tdCode = 2; // Normal
+                }
+            }
+        }
+
+        return [
+            "'".$ibu->nik,
+            $persalinan->tanggal_persalinan ? date('Y-m-d', strtotime($persalinan->tanggal_persalinan)) : '',
+            $kunjungan->tanggal_kunjungan ? $kunjungan->tanggal_kunjungan->format('Y-m-d') : '',
+            '', // jenis_tenaga: dikosongkan
+            '', // tempat: tidak ada code standar yang diminta, kosongkan
+            '', // kesadaran
+            '', // perdarahan_masif
+            '', // kejang
+            '', // syok
+            '', // frekuensi_pernafasan
+            '', // frekuensi_nadi
+            $tdCode,
+            '', // suhu_tubuh
+            '', // tanda_infeksi_perineum
+            '', // tanda_infeksi_jahitan_sc
+            '', // kondisi_payudara
+            '', // kontraksi_uterus
+            '', // warna_lokhia
+            '', // lokhia_berbau
+            $kunjungan->menyusui ? 1 : 3, // produksi_asi (1=Ada Banyak, 3=Tidak Ada)
+            '', // buang_air_kecil
+            '', // buang_air_besar
+            '', // konseling_perawatan_bbl: dikosongkan (edukasi general != konseling bbl khusus)
+            '', // mood
+            '', // wajah_bengkak
+            '', // kaki_bengkak
+            '', // tangan_bengkak
+            '', // diberikan_ttd
+            '', // diberikan_mms
+            $kunjungan->pemberian_vit_a ? 1 : 0, // diberikan_vit_a
+            '', // dicatat_buku_kia: dikosongkan (menunggu input riil)
+            '', // terapi_tindakan: dikosongkan (KB tidak otomatis masuk terapi/tindakan medis)
+            '', // dirujuk
+        ];
+    }
+}

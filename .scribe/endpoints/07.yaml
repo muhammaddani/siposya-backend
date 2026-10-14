@@ -1,0 +1,136 @@
+name: '8. Riwayat Aktivitas'
+description: |-
+
+  Endpoint untuk melihat riwayat perubahan data.
+endpoints:
+  -
+    custom: []
+    httpMethods:
+      - GET
+    uri: api/v1/audit-log
+    metadata:
+      custom: []
+      groupName: '8. Riwayat Aktivitas'
+      groupDescription: |-
+
+        Endpoint untuk melihat riwayat perubahan data.
+      subgroup: ''
+      subgroupDescription: ''
+      title: 'Lihat Semua Log Aktivitas'
+      description: |-
+        <aside class="notice">Hak Akses Eksklusif: <b>Admin Mutlak</b></aside>
+
+        Menampilkan daftar riwayat perubahan data (Audit Trail) dari seluruh aktivitas sistem.
+        Menggunakan Spatie Activitylog untuk merekam secara pasif (background) semua perubahan model.
+      authenticated: true
+      deprecated: false
+    headers:
+      Authorization: 'Bearer {YOUR_AUTH_KEY}'
+      Content-Type: application/json
+      Accept: application/json
+    urlParameters: []
+    cleanUrlParameters: []
+    queryParameters:
+      date_from:
+        custom: []
+        name: date_from
+        description: 'date nullable Filter tanggal mulai (YYYY-MM-DD).'
+        required: false
+        example: '2024-01-01'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      date_to:
+        custom: []
+        name: date_to
+        description: 'date nullable Filter tanggal akhir (YYYY-MM-DD).'
+        required: false
+        example: '2024-12-31'
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      causer_id:
+        custom: []
+        name: causer_id
+        description: 'nullable Filter ID pengguna yang melakukan aksi.'
+        required: false
+        example: 1
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      subject_type:
+        custom: []
+        name: subject_type
+        description: 'nullable Filter jenis data (balita, bumil, kunjungan-balita, dll).'
+        required: false
+        example: balita
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      event:
+        custom: []
+        name: event
+        description: 'nullable Filter jenis aksi (created, updated, deleted).'
+        required: false
+        example: updated
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      keyword:
+        custom: []
+        name: keyword
+        description: 'nullable Pencarian kata kunci pada detail perubahan.'
+        required: false
+        example: Budi
+        type: string
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+      per_page:
+        custom: []
+        name: per_page
+        description: 'nullable Jumlah data per halaman. Default: 15.'
+        required: false
+        example: 15
+        type: integer
+        enumValues: []
+        exampleWasSpecified: true
+        nullable: false
+        deprecated: false
+    cleanQueryParameters:
+      date_from: '2024-01-01'
+      date_to: '2024-12-31'
+      causer_id: 1
+      subject_type: balita
+      event: updated
+      keyword: Budi
+      per_page: 15
+    bodyParameters: []
+    cleanBodyParameters: []
+    fileParameters: []
+    responses:
+      -
+        custom: []
+        status: 200
+        content: '{ "success": true, "message": "Berhasil memuat log aktivitas.", "data": {} }'
+        headers: []
+        description: ''
+    responseFields: []
+    auth:
+      - headers
+      - Authorization
+      - 'Bearer 6g43cv8PD1aE5beadkZfhV6'
+    controller: null
+    method: null
+    route: null
