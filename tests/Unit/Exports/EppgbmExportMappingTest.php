@@ -68,6 +68,20 @@ class EppgbmExportMappingTest extends TestCase
         $this->assertSame('0', $export->map($buatKunjungan(false))[$kolomVitA]);
     }
 
+    public function test_produksi_asi_nifas_kosong_karena_tidak_dicatat()
+    {
+        // 'menyusui' (ya/tidak) bukan ukuran produksi ASI (banyak/sedikit/tidak ada); jangan ditebak.
+        $kehamilan = (new Kehamilan)->forceFill(['status' => 'selesai', 'tanggal_selesai' => '2026-09-20']);
+        $kehamilan->setRelation('ibu', $this->ibu());
+        $kolom = array_search('produksi_asi', (new NifasPncExport(10, 2026))->headings(), true);
+
+        foreach ([true, false] as $menyusui) {
+            $k = (new KunjunganNifas)->forceFill(['tanggal_kunjungan' => '2026-10-01', 'menyusui' => $menyusui]);
+            $k->setRelation('kehamilan', $kehamilan);
+            $this->assertSame('', (new NifasPncExport(10, 2026))->map($k)[$kolom]);
+        }
+    }
+
     public function test_identitas_bumil_tanpa_apostrof_dan_tanggal_lahir_y_m_d()
     {
         $ibu = $this->ibu();

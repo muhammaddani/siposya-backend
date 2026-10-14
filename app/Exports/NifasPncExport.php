@@ -136,7 +136,7 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             '', // kontraksi_uterus
             '', // warna_lokhia
             '', // lokhia_berbau
-            $kunjungan->menyusui ? 1 : 3, // produksi_asi (1=Ada Banyak, 3=Tidak Ada)
+            '', // produksi_asi: tidak dicatat SIPOSYA (kolom 'menyusui' = ya/tidak, bukan banyak/sedikit/tidak ada)
             '', // buang_air_kecil
             '', // buang_air_besar
             '', // konseling_perawatan_bbl: dikosongkan (edukasi general != konseling bbl khusus)
