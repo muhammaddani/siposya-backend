@@ -36,7 +36,8 @@ class BalitaIdentitasExport extends StringValueBinder implements FromQuery, Shou
     {
         $query = Balita::withTrashed()
             ->whereMonth('created_at', $this->bulan)
-            ->whereYear('created_at', $this->tahun);
+            ->whereYear('created_at', $this->tahun)
+            ->belumDihapusPadaAkhirBulan($this->bulan, $this->tahun);
 
         // Filter berdasarkan posyandu_id jika parameter tersebut ada
         if ($this->posyanduId) {

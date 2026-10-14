@@ -88,7 +88,8 @@ class BalitaUkurExport extends StringValueBinder implements FromQuery, ShouldAut
         // Hitung umur bayi dalam bulan saat pengukuran dilakukan
         $tglLahir = Carbon::parse($kunjungan->balita->tgl_lahir);
         $tglKunjungan = Carbon::parse($kunjungan->tgl_kunjungan);
-        $umurBulan = $tglLahir->diffInMonths($tglKunjungan);
+        // Carbon 3 mengembalikan float (mis. 3.5); kolom ASI memakai bulan penuh sebagai indeks.
+        $umurBulan = (int) $tglLahir->diffInMonths($tglKunjungan);
 
         // Petakan status ASI eksklusif sesuai bulan umur bayi saat ini
         $asiBulan = array_fill(0, 7, '');

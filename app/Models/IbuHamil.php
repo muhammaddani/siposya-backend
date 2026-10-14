@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\BelumDihapusPadaAkhirBulan;
 use App\Models\Traits\PosyanduTenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class IbuHamil extends Model
 {
-    use HasFactory, LogsActivity, SoftDeletes;
+    use BelumDihapusPadaAkhirBulan, HasFactory, LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\BelumDihapusPadaAkhirBulan;
 use App\Models\Traits\PosyanduTenantScope;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ use Spatie\Activitylog\Traits\LogsActivity;
 
 class Balita extends Model
 {
-    use HasFactory, LogsActivity, SoftDeletes;
+    use BelumDihapusPadaAkhirBulan, HasFactory, LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
 
     /**

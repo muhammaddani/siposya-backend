@@ -98,7 +98,9 @@ class BumilKlinisSeeder extends Seeder
                 // Jika sudah melahirkan sebelum jadwal ini
                 if ($kehamilan->tanggal_selesai && $tglSesi->isAfter(Carbon::parse($kehamilan->tanggal_selesai))) {
                     // Jika masih dalam masa nifas (42 hari)
-                    if ($tglSesi->diffInDays(Carbon::parse($kehamilan->tanggal_selesai)) <= 42) {
+                    // Carbon 3: diffInDays bertanda. Hitung dari tanggal persalinan ke sesi (positif);
+                    // versi lama selalu negatif sehingga SEMUA sesi sesudah persalinan jadi nifas.
+                    if (Carbon::parse($kehamilan->tanggal_selesai)->diffInDays($tglSesi) <= 42) {
                         KunjunganNifas::create([
                             'kehamilan_id' => $kehamilan->id, 'jadwal_posyandu_id' => $jadwalHistori->id,
                             'tanggal_kunjungan' => $jadwalHistori->tanggal_sesi,

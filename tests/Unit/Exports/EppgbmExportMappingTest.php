@@ -4,6 +4,7 @@ namespace Tests\Unit\Exports;
 
 use App\Exports\BalitaIdentitasExport;
 use App\Exports\BalitaMpasiExport;
+use App\Exports\BalitaUkurExport;
 use App\Exports\BumilAncExport;
 use App\Exports\BumilIdentitasExport;
 use App\Exports\NifasPncExport;
@@ -11,6 +12,7 @@ use App\Models\Balita;
 use App\Models\EvaluasiMpasiBalita;
 use App\Models\IbuHamil;
 use App\Models\Kehamilan;
+use App\Models\KunjunganBalita;
 use App\Models\KunjunganBumil;
 use App\Models\KunjunganNifas;
 use Tests\TestCase;
@@ -129,6 +131,20 @@ class EppgbmExportMappingTest extends TestCase
 
         $this->assertSame('1301024107950001', $row[2]);
         $this->assertSame('1995-07-01', $row[3]);
+    }
+
+    public function test_ukur_asi_bulan_memakai_bulan_penuh_saat_umur_pecahan()
+    {
+        // 3 bulan 15 hari: diffInMonths Carbon 3 = 3.4x (float). Harus masuk kolom asi_bulan_3.
+        $kunjungan = (new KunjunganBalita)->forceFill(['tgl_kunjungan' => '2026-04-16', 'asi_eksklusif' => true]);
+        $kunjungan->setRelation('balita', (new Balita)->forceFill(['nik' => '1301020101260001', 'nama_anak' => 'Ani', 'tgl_lahir' => '2026-01-01']));
+
+        $export = new BalitaUkurExport(4, 2026);
+        $row = $export->map($kunjungan);
+        $kolom = fn ($nama) => array_search($nama, $export->headings(), true);
+
+        $this->assertSame(1, $row[$kolom('asi_bulan_3')]);
+        $this->assertSame(2, $row[$kolom('asi_bulan_4')]);
     }
 
     public function test_mpasi_tidak_crash_jika_balita_tidak_terlihat()
