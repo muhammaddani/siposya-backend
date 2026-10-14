@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\IbuHamil;
 use App\Models\Kehamilan;
+use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -258,6 +259,10 @@ class IbuHamilService
             DB::beginTransaction();
 
             $kehamilanAktif = $bumil->kehamilanAktif;
+
+            if ($kehamilanAktif->hpht && Carbon::parse($data['tanggal_selesai'])->lt($kehamilanAktif->hpht)) {
+                throw new \Exception('Tanggal selesai tidak boleh sebelum HPHT kehamilan ('.$kehamilanAktif->hpht->format('d-m-Y').').', 422);
+            }
 
             $updateData = [
                 'status' => $data['status'],

@@ -26,8 +26,9 @@ class TutupKehamilanRequest extends FormRequest
             'status' => 'required|string|in:selesai,keguguran',
             'tanggal_selesai' => 'required|date|before_or_equal:today',
             'catatan' => 'nullable|string|max:1000',
-            'persalinan_ke' => 'required_if:status,selesai|integer|min:1',
-            'tempat_persalinan' => 'required_if:status,selesai|string|max:255',
+            // nullable: form FE selalu mengirim kedua field (kosong -> null) walau status keguguran.
+            'persalinan_ke' => 'nullable|required_if:status,selesai|integer|min:1',
+            'tempat_persalinan' => 'nullable|required_if:status,selesai|string|max:255',
         ];
     }
 

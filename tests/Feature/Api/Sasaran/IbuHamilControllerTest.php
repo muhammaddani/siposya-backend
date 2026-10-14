@@ -118,6 +118,21 @@ class IbuHamilControllerTest extends TestCase
                  ->assertJsonPath('data.id', $bumil->id);
     }
 
+    public function test_show_ibu_hamil_mengirim_tanggal_lahir_sebagai_y_m_d()
+    {
+        // Cast 'date' tanpa format diserialisasi ke ISO UTC (H-1 17:00Z di WIB) dan membuat
+        // form edit FE menyimpan tanggal mundur satu hari.
+        $bumil = IbuHamil::factory()->create([
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_lahir' => '1998-03-15',
+        ]);
+
+        $this->actingAs($this->kader, 'sanctum')
+             ->getJson('/api/v1/sasaran/bumil/' . $bumil->id)
+             ->assertStatus(200)
+             ->assertJsonPath('data.tanggal_lahir', '1998-03-15');
+    }
+
     public function test_can_update_ibu_hamil()
     {
         $bumil = IbuHamil::factory()->create([
@@ -255,6 +270,65 @@ class IbuHamilControllerTest extends TestCase
             'ibu_hamil_id' => $bumil->id,
             'status' => 'selesai'
         ]);
+    }
+
+    public function test_tutup_kehamilan_keguguran_dengan_payload_form_fe()
+    {
+        // FE mengirim seluruh defaultValues form: persalinan_ke & tempat_persalinan ikut terkirim
+        // sebagai '' (menjadi null oleh ConvertEmptyStringsToNull) walau status keguguran.
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        \DB::table('kehamilans')->insert([
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1,
+            'status' => 'aktif',
+            'hpht' => now()->subMonths(3)->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'status' => 'keguguran',
+            'tanggal_selesai' => now()->format('Y-m-d'),
+            'persalinan_ke' => '',
+            'tempat_persalinan' => '',
+            'catatan' => '',
+        ];
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->putJson('/api/v1/sasaran/bumil/' . $bumil->id . '/tutup-kehamilan', $payload)
+             ->assertStatus(200);
+
+        $this->assertDatabaseHas('kehamilans', [
+            'ibu_hamil_id' => $bumil->id,
+            'status' => 'keguguran',
+            'persalinan_ke' => null,
+            'tempat_persalinan' => null,
+        ]);
+    }
+
+    public function test_tutup_kehamilan_ditolak_jika_tanggal_selesai_sebelum_hpht()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        $hpht = now()->subMonths(2);
+        \DB::table('kehamilans')->insert([
+            'ibu_hamil_id' => $bumil->id,
+            'kehamilan_ke' => 1,
+            'status' => 'aktif',
+            'hpht' => $hpht->format('Y-m-d'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $payload = [
+            'status' => 'keguguran',
+            'tanggal_selesai' => $hpht->copy()->subDay()->format('Y-m-d'),
+        ];
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->putJson('/api/v1/sasaran/bumil/' . $bumil->id . '/tutup-kehamilan', $payload)
+             ->assertStatus(422);
+
+        $this->assertDatabaseHas('kehamilans', ['ibu_hamil_id' => $bumil->id, 'status' => 'aktif']);
     }
 
     public function test_bidan_can_get_overdue_bumil()
