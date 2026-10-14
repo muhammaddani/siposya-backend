@@ -267,7 +267,7 @@ class AntreanService
             $activeSessionIds = $activeSessions->pluck('id')->toArray();
 
             $dynamicBalita = Balita::whereIn('posyandu_id', $activePosyanduIds)
-                ->where('tgl_lahir', '>', Carbon::now()->subMonths(60)) // Sinkronisasi dengan batasan usia balita
+                ->where('tgl_lahir', '>', Balita::batasLahirSasaran()) // Definisi sasaran balita yang sama dengan S dashboard
                 ->whereDoesntHave('kunjungans', function ($q) use ($activeSessionIds) {
                     $q->whereIn('jadwal_posyandu_id', $activeSessionIds);
                 })->get()->map(function ($b) {

@@ -23,20 +23,15 @@ class SasaranGraduationService
     }
 
     /**
-     * Soft Delete Balita yang usianya > 72 bulan (6 Tahun).
-     * CATATAN PENTING: Batas usia Balita secara klinis adalah 60 bulan.
-     * Angka 72 bulan di sini adalah KESENGAJAAN sebagai batas toleransi 1 tahun (Masa Anak Pra-Sekolah / APRAS).
-     * Toleransi ini berguna untuk:
-     * 1. Kebutuhan penarikan laporan retrospektif tahunan.
-     * 2. Pemberian Vitamin A / Obat Cacing yang kadang masih menjangkau usia 6 tahun.
-     * 3. Transisi data ke sistem UKS (Usaha Kesehatan Sekolah).
-     * Anak usia 60-71 bulan akan tetap ada di database, tetapi otomatis disaring (exclude) oleh Dashboard (S balita memakai batas 60 bulan).
+     * Soft delete balita yang sudah bukan sasaran bulan ini (genap 60 bulan pada/ sebelum
+     * awal bulan, lihat Balita::batasLahirSasaran). Scope sistem hanya balita, ibu hamil,
+     * dan nifas; anak prasekolah (60-72 bulan) tidak dilayani.
+     * Laporan bulan lalu tetap utuh: query dashboard/ekspor memakai withTrashed dan
+     * deleted_at > akhir bulan laporan.
      */
     private function graduateBalita()
     {
-        $batasLulus = Carbon::now()->subMonths(72)->startOfMonth();
-
-        $balitaLulus = Balita::where('tgl_lahir', '<', $batasLulus)->get();
+        $balitaLulus = Balita::where('tgl_lahir', '<=', Balita::batasLahirSasaran())->get();
 
         $count = 0;
         foreach ($balitaLulus as $balita) {

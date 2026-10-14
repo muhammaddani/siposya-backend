@@ -77,7 +77,7 @@ class DashboardService
                           $q2->whereNull('deleted_at')
                              ->orWhere('deleted_at', '>', $targetDate);
                       })
-                      ->where('tgl_lahir', '>', $targetDate->copy()->subMonths(60)->startOfMonth());
+                      ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
                 },
                 'ibuHamils' => $ibuHamilFilter,
                 'ibuHamils as ibu_nifas_count' => $ibuNifasFilter,
@@ -99,7 +99,7 @@ class DashboardService
                               $q2->whereNull('deleted_at')
                                  ->orWhere('deleted_at', '>', $targetDate);
                           })
-                          ->where('tgl_lahir', '>', $targetDate->copy()->subMonths(60)->startOfMonth());
+                          ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
                     },
                     'ibuHamils' => $ibuHamilFilter,
                     'ibuHamils as ibu_nifas_count' => $ibuNifasFilter,
@@ -148,8 +148,8 @@ class DashboardService
                     ->orWhere('deleted_at', '>', $targetDate);
             })
             // BUGFIX: Kebal dari "Mass-Cleanup" Zombie.
-            // Pastikan pada targetDate, usianya BENAR-BENAR belum 60 bulan.
-            ->where('tgl_lahir', '>', $targetDate->copy()->subMonths(60)->startOfMonth());
+            // Sasaran = belum 60 bulan pada awal bulan laporan (Balita::batasLahirSasaran).
+            ->where('tgl_lahir', '>', Balita::batasLahirSasaran($targetDate));
 
         if (! $isGlobal || $posyanduId) {
             $querySasaranBalita->whereIn('posyandu_id', $posyanduIds);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Traits\PosyanduTenantScope;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,6 +16,20 @@ class Balita extends Model
 {
     use HasFactory, LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
+
+    /**
+     * Definisi tunggal sasaran balita: belum genap 60 bulan pada AWAL bulan acuan.
+     * Dipakai bersama oleh S dashboard, daftar belum hadir, auto-mangkir, edit identitas,
+     * dan kelulusan otomatis, sehingga anak yang genap 60 bulan di tengah bulan tetap
+     * dilayani & dihitung sampai akhir bulan itu, lalu diluluskan awal bulan berikutnya.
+     *
+     * Mengembalikan batas tgl_lahir: sasaran jika tgl_lahir > batas ini.
+     * (startOfMonth dulu agar subMonths tidak overflow pada 29-31.)
+     */
+    public static function batasLahirSasaran($tanggalAcuan = null): Carbon
+    {
+        return Carbon::parse($tanggalAcuan ?? now())->startOfMonth()->subMonths(60);
+    }
 
     /**
      * Bind route automatically using NIK so Frontend API calls don't break.

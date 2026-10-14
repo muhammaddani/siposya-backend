@@ -173,6 +173,35 @@ class BalitaControllerTest extends TestCase
         ]);
     }
 
+    public function test_identitas_balita_masih_bisa_diedit_selama_masih_sasaran_bulan_ini()
+    {
+        // Genap 60 bulan di tengah bulan ini: masih sasaran (S) dan belum diluluskan,
+        // jadi koreksi administrasi bulan ini harus tetap bisa disimpan.
+        $tglLahir = now()->startOfMonth()->subMonths(60)->addDay()->format('Y-m-d');
+        $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => $tglLahir]);
+
+        $payload = $balita->toArray();
+        $payload['nama_anak'] = 'Koreksi Nama';
+        $payload['tgl_lahir'] = $tglLahir;
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->putJson('/api/v1/sasaran/balita/' . $balita->id, $payload)
+             ->assertStatus(200);
+    }
+
+    public function test_identitas_balita_tidak_bisa_diubah_ke_usia_di_luar_sasaran()
+    {
+        $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => now()->subMonths(10)->format('Y-m-d')]);
+
+        $payload = $balita->toArray();
+        $payload['tgl_lahir'] = now()->startOfMonth()->subMonths(60)->format('Y-m-d');
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->putJson('/api/v1/sasaran/balita/' . $balita->id, $payload)
+             ->assertStatus(422)
+             ->assertJsonValidationErrors(['tgl_lahir']);
+    }
+
     public function test_bidan_can_destroy_balita()
     {
         $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id]);

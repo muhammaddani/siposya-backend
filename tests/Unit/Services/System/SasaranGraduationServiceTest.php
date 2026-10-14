@@ -25,33 +25,30 @@ class SasaranGraduationServiceTest extends TestCase
         $this->service = new SasaranGraduationService();
     }
 
-    public function test_graduate_balita_soft_deletes_older_than_72_months()
+    public function test_meluluskan_balita_yang_sudah_60_bulan_pada_awal_bulan_ini()
     {
-        $balitaGraduated = Balita::factory()->create([
+        // Genap 60 bulan tepat pada tanggal 1 bulan ini: sudah bukan sasaran bulan ini (sama dengan S dashboard).
+        $lulus = Balita::factory()->create([
             'posyandu_id' => $this->posyandu->id,
-            'tgl_lahir' => Carbon::now()->subMonths(72)->startOfMonth()->subDay()
+            'tgl_lahir' => Carbon::now()->startOfMonth()->subMonths(60)->format('Y-m-d'),
         ]);
 
         $this->service->executeGraduation();
 
-        $this->assertSoftDeleted('balitas', [
-            'id' => $balitaGraduated->id
-        ]);
+        $this->assertSoftDeleted('balitas', ['id' => $lulus->id]);
     }
 
-    public function test_negative_case_tidak_meluluskan_balita_di_bawah_72_bulan()
+    public function test_tidak_meluluskan_balita_yang_genap_60_bulan_di_tengah_bulan_ini()
     {
-        $balitaActive = Balita::factory()->create([
+        // Masih dihitung sasaran (S) bulan ini; baru lulus awal bulan depan agar administrasi bulan ini bisa ditutup.
+        $masihSasaran = Balita::factory()->create([
             'posyandu_id' => $this->posyandu->id,
-            'tgl_lahir' => Carbon::now()->subMonths(71)->startOfMonth()
+            'tgl_lahir' => Carbon::now()->startOfMonth()->subMonths(60)->addDay()->format('Y-m-d'),
         ]);
 
         $this->service->executeGraduation();
 
-        $this->assertDatabaseHas('balitas', [
-            'id' => $balitaActive->id,
-            'deleted_at' => null
-        ]);
+        $this->assertDatabaseHas('balitas', ['id' => $masihSasaran->id, 'deleted_at' => null]);
     }
 
     public function test_auto_close_kehamilan_overdue_more_than_12_months()

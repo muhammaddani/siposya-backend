@@ -507,7 +507,7 @@ class JadwalPosyanduService
             ->whereDoesntHave('kunjungans', function ($q) use ($session) {
                 $q->where('jadwal_posyandu_id', $session->id);
             })
-            ->where('tgl_lahir', '>', Carbon::parse($session->tanggal_sesi)->subMonths(60))
+            ->where('tgl_lahir', '>', Balita::batasLahirSasaran($session->tanggal_sesi))
             ->get();
 
         foreach ($balitaAbsen as $balita) {
