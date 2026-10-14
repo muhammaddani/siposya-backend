@@ -21,23 +21,12 @@ class AntreanService
         $posyanduIds = [];
 
         if (! in_array($user->role, ['admin', 'kepala_puskesmas', 'koordinator_imunisasi', 'koordinator_gizi'])) {
-            $allowedIds = $user->posyandus->pluck('id')->toArray();
-
-            if (in_array($user->role, ['nakes', 'petugas_gizi'])) {
-                $currentMonth = Carbon::now()->month;
-                $currentYear = Carbon::now()->year;
-                $assignedPosyanduIds = JadwalPosyandu::whereMonth('tanggal_sesi', $currentMonth)
-                    ->whereYear('tanggal_sesi', $currentYear)
-                    ->where(function ($q) use ($user) {
-                        $q->whereHas('petugas', function ($q2) use ($user) {
-                            $q2->where('users.id', $user->id);
-                        })->orWhereHas('jadwalMonitoringMpasi.petugas', function ($q3) use ($user) {
-                            $q3->where('users.id', $user->id);
-                        });
-                    })->pluck('posyandu_id')->toArray();
-
-                $allowedIds = array_unique(array_merge($allowedIds, $assignedPosyanduIds));
-            }
+            // Nakes/petugas gizi: posyandu dari jadwal (dan jadwal MPASI) bulan ini yang DISETUJUI,
+            // sumber yang sama dengan middleware & profil. Sebelumnya jadwal yang belum/tidak
+            // disetujui ikut memberi akses antrean.
+            $allowedIds = $user->isClinicalGlobalRole()
+                ? $user->posyanduPenugasanJadwal()->pluck('id')->all()
+                : $user->posyandus->pluck('id')->toArray();
 
             if ($requestedPosyanduId) {
                 if (! in_array($requestedPosyanduId, $allowedIds)) {
@@ -214,7 +203,8 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tgl_kunjungan', $currentMonth)
             ->whereYear('tgl_kunjungan', $currentYear)
-            ->milikPosyandu($posyanduIds)
+            // Role global tanpa posyandu_id: [] berarti semua posyandu (sama dengan bagian lain).
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->get()
             ->map(function ($k) {
                 $balita = $k->balita;
@@ -228,7 +218,8 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_anc', $currentMonth)
             ->whereYear('tanggal_anc', $currentYear)
-            ->milikPosyandu($posyanduIds)
+            // Role global tanpa posyandu_id: [] berarti semua posyandu (sama dengan bagian lain).
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->get()
             ->map(function ($k) {
                 $bumil = $k->ibuHamil;
@@ -242,7 +233,8 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_kunjungan', $currentMonth)
             ->whereYear('tanggal_kunjungan', $currentYear)
-            ->milikPosyandu($posyanduIds)
+            // Role global tanpa posyandu_id: [] berarti semua posyandu (sama dengan bagian lain).
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->get()
             ->map(function ($k) {
                 $bumil = $k->kehamilan->ibu;

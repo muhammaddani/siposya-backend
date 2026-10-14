@@ -117,6 +117,19 @@ class AuditLogControllerTest extends TestCase
                  ->assertJsonPath('data.0.aksi', 'Balita created');
     }
     
+    public function test_pelaku_yang_akunnya_dihapus_tetap_teratribusi()
+    {
+        // BE2#8: relasi causer tanpa withTrashed membuat pelaku tampil 'Sistem / Tidak Diketahui'.
+        $this->kader->delete();
+
+        $response = $this->actingAs($this->admin, 'sanctum')->getJson("/api/v1/audit-log?causer_id={$this->kader->id}");
+
+        $response->assertStatus(200)
+                 ->assertJsonPath('data.0.causer_id', $this->kader->id)
+                 ->assertJsonPath('data.0.pelaku', $this->kader->nama_lengkap . ' [Akun Dihapus]')
+                 ->assertJsonPath('data.0.role_pelaku', 'kader');
+    }
+
     public function test_admin_bisa_filter_berdasarkan_subject_type()
     {
         // Subject Type = balita -> Log 2

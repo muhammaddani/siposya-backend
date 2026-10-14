@@ -80,7 +80,8 @@ class AuthService
             'nama_lengkap' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)->whereNull('deleted_at')],
             'nip' => 'nullable|string|max:255',
-            'jenis_kelamin' => 'nullable|in:L,P',
+            // Kolom enum NOT NULL: kosong ('' -> null oleh ConvertEmptyStringsToNull) sebelumnya lolos lalu 500.
+            'jenis_kelamin' => 'required|in:L,P',
             'no_hp' => 'nullable|string|max:20',
             'alamat_lengkap' => 'nullable|string',
         ]);

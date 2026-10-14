@@ -70,7 +70,10 @@ class AuditLogController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Activity::with(['causer', 'subject' => function ($morphTo) {
+        // Pelaku yang akunnya sudah dihapus (soft delete) tetap ditampilkan namanya.
+        $query = Activity::with(['causer' => function ($morphTo) {
+            $morphTo->constrain([User::class => fn ($q) => $q->withTrashed()]);
+        }, 'subject' => function ($morphTo) {
             $morphTo->morphWith([
                 KunjunganBalita::class => ['balita' => function ($q) {
                     $q->withTrashed();
@@ -240,7 +243,10 @@ class AuditLogController extends Controller
             'aksi' => $log->description,
             'event' => $log->event ?? $log->description,
             'waktu' => $log->created_at->format('Y-m-d H:i:s'),
-            'pelaku' => $log->causer ? $log->causer->nama_lengkap : 'Sistem / Tidak Diketahui',
+            'causer_id' => $log->causer_id,
+            'pelaku' => $log->causer
+                ? $log->causer->nama_lengkap.($log->causer->trashed() ? ' [Akun Dihapus]' : '')
+                : 'Sistem / Tidak Diketahui',
             'role_pelaku' => $log->causer ? $log->causer->role : '-',
             'data_lama' => $this->filterInternalFields($old),
             'data_baru' => $this->filterInternalFields($attr),

@@ -254,6 +254,19 @@ class AuthControllerTest extends TestCase
                  ->assertJsonValidationErrors(['username']);
     }
 
+    public function test_update_profil_jenis_kelamin_kosong_ditolak_422_bukan_500()
+    {
+        // BE2#3: '' menjadi null (ConvertEmptyStringsToNull), lolos 'nullable', lalu kolom enum
+        // NOT NULL gagal dengan QueryException (500).
+        $user = User::factory()->create();
+
+        $this->actingAs($user, 'sanctum')->putJson('/api/v1/auth/profile', [
+            'nama_lengkap' => 'Nama Saya',
+            'username' => $user->username,
+            'jenis_kelamin' => '',
+        ])->assertStatus(422)->assertJsonValidationErrors(['jenis_kelamin']);
+    }
+
     public function test_update_profil_gagal_jika_jenis_kelamin_tidak_valid()
     {
         $user = User::factory()->create();

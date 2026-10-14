@@ -164,6 +164,42 @@ class AntreanControllerTest extends TestCase
                  ->assertJsonCount(1, 'data.balita'); // Hanya Balita 2
     }
 
+    public function test_role_global_tanpa_posyandu_id_melihat_mangkir_permanen()
+    {
+        // BE4#2: whereIn('posyandu_id', []) membuat mangkir permanen selalu kosong untuk role global.
+        $kunjunganMangkir = KunjunganBalita::create([
+            'jadwal_posyandu_id' => $this->jadwal->id,
+            'balita_id' => $this->balita2->id,
+            'tgl_kunjungan' => Carbon::today(),
+            'status_pelayanan' => 'mangkir',
+        ]);
+
+        foreach ([$this->admin, $this->kepala_puskesmas, $this->koordinator_imunisasi, $this->koordinator_gizi] as $roleUser) {
+            $balita = collect($this->actingAs($roleUser, 'sanctum')->getJson('/api/v1/antrean/mangkir')->assertStatus(200)->json('data.balita'));
+            $this->assertTrue(
+                $balita->contains(fn ($b) => ($b['kunjungan_id'] ?? null) === $kunjunganMangkir->id && ($b['is_permanen'] ?? false)),
+                "Mangkir permanen tidak tampil untuk {$roleUser->role}"
+            );
+        }
+    }
+
+    public function test_nakes_di_jadwal_yang_belum_disetujui_tidak_mendapat_akses_antrean()
+    {
+        // Sumber penugasan disamakan dengan middleware/profil: hanya jadwal yang disetujui.
+        $jadwalMenunggu = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu2->id,
+            'tanggal_sesi' => Carbon::today(),
+            'status_acc' => 'menunggu',
+            'status' => 'terjadwal',
+            'created_by' => $this->admin->id,
+        ]);
+        $jadwalMenunggu->petugas()->attach($this->nakes_unassigned->id);
+
+        $this->actingAs($this->nakes_unassigned, 'sanctum')
+             ->getJson('/api/v1/antrean/hari-ini?posyandu_id=' . $this->posyandu2->id)
+             ->assertStatus(403);
+    }
+
     public function test_kader_dan_bidan_gagal_lihat_mangkir_posyandu_lain()
     {
         $roles = [$this->kader, $this->bidan];
