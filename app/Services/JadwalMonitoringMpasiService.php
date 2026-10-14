@@ -139,11 +139,21 @@ class JadwalMonitoringMpasiService
 
     public function approveJadwal(JadwalMonitoringMpasi $jadwal, string $statusAcc, ?string $alasanPenolakan, $user): JadwalMonitoringMpasi
     {
+        // Sama dengan ACC jadwal posyandu: keputusan dikunci begitu sesi induk berjalan. Menolak
+        // MPASI saat sesi aktif/selesai memutus input evaluasi dan hak revisi petugas gizi.
+        if ($jadwal->jadwalPosyandu->status !== 'terjadwal') {
+            throw new \Exception('Persetujuan jadwal MPASI tidak dapat diubah karena sesi Posyandu induknya sudah aktif atau selesai.', 422);
+        }
+
         if ($statusAcc === 'ditolak' && empty($alasanPenolakan)) {
             throw new \Exception('Alasan penolakan wajib diisi jika jadwal ditolak.', 422);
         }
 
         if ($statusAcc === 'disetujui') {
+            if (Carbon::parse($jadwal->jadwalPosyandu->tanggal_sesi)->isBefore(Carbon::today())) {
+                throw new \Exception('Tanggal jadwal induk sudah lewat. Jadwal MPASI tidak dapat disetujui.', 422);
+            }
+
             if ($jadwal->petugas()->count() === 0) {
                 throw new \Exception('Jadwal belum memiliki Petugas (Nakes) yang ditugaskan. Jadwal tidak dapat disetujui.', 422);
             }

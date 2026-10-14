@@ -488,6 +488,23 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         $this->assertEquals(Carbon::today()->subMonths(4)->toDateString(), $riwayat->fresh()->tanggal_monitoring->toDateString());
     }
 
+    public function test_tombol_revisi_hari_ini_hanya_untuk_petugas_gizi_yang_bertugas()
+    {
+        // Sebelumnya semua petugas gizi mendapat can_edit/can_delete untuk evaluasi hari ini,
+        // padahal yang tidak bertugas ditolak 403 saat menyimpan.
+        $this->checkIn($this->jadwal);
+        EvaluasiMpasiBalita::create(array_merge($this->payloadStore, ['created_by' => $this->kader->id]));
+
+        $flags = fn (User $u) => $this->actingAs($u, 'sanctum')
+            ->getJson('/api/v1/monitoring-mpasi/balita/' . $this->balita->id)->json('data.0');
+
+        $this->assertTrue($flags($this->petugas_gizi_assigned)['can_edit']);
+        $this->assertTrue($flags($this->petugas_gizi_assigned)['can_delete']);
+        $this->assertFalse($flags($this->petugas_gizi_unassigned)['can_edit']);
+        $this->assertFalse($flags($this->petugas_gizi_unassigned)['can_delete']);
+        $this->assertTrue($flags($this->koordinator_gizi)['can_edit']);
+    }
+
     public function test_gagal_simpan_jika_sudah_ada_evaluasi_triwulan_ini()
     {
         EvaluasiMpasiBalita::create(array_merge($this->payloadStore, ['created_by' => $this->kader->id]));

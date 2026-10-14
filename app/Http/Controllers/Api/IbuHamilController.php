@@ -270,7 +270,8 @@ class IbuHamilController extends Controller
             'jarak_tahun' => ['nullable', 'integer', 'min:0'],
             'jarak_bulan' => ['nullable', 'integer', 'min:0', 'max:11'],
             'berat_badan_sebelum_hamil' => ['nullable', 'numeric', 'min:30.0', 'max:150.0'],
-            'tinggi_sebelum_hamil' => ['nullable', 'numeric', 'min:100.0', 'max:200.0'],
+            // TB disimpan di identitas ibu (ibu_hamils.tinggi_badan), sama seperti saat pendaftaran.
+            'tinggi_badan' => ['nullable', 'numeric', 'min:100.0', 'max:200.0'],
             'lila_baseline' => ['nullable', 'numeric', 'min:15.0', 'max:50.0'],
             'hpht_pendaftaran' => ['required', 'date', 'before_or_equal:today'],
             'kepemilikan_buku_kia' => 'required|integer',

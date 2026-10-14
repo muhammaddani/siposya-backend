@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\JadwalMonitoringMpasi;
-use App\Models\JadwalPosyandu;
-
 abstract class Controller
 {
     /**
@@ -27,32 +24,8 @@ abstract class Controller
 
         // 2. Role Terikat Jadwal Pelayanan Kunjungan (Hanya untuk aksi operasional/Write)
         if ($user->isClinicalGlobalRole()) {
-            $date = $historicalDate ? \Carbon\Carbon::parse($historicalDate) : now();
-            $month = $date->month;
-            $year = $date->year;
-
-            // Cek apakah dia ditugaskan di Jadwal Posyandu BULAN INI yang telah disetujui
-            $isAssigned = JadwalPosyandu::where('posyandu_id', $posyanduId)
-                ->whereMonth('tanggal_sesi', $month)
-                ->whereYear('tanggal_sesi', $year)
-                ->where('status_acc', 'disetujui')
-                ->whereHas('petugas', function ($q) use ($user) {
-                    $q->where('users.id', $user->id);
-                })->exists();
-
-            if ($isAssigned) {
-                return true;
-            }
-
-            // Cek khusus Petugas Gizi di Jadwal MPASI BULAN INI yang telah disetujui
-            $isAssignedMpasi = JadwalMonitoringMpasi::where('status_acc', 'disetujui')
-                ->whereHas('jadwalPosyandu', function ($q) use ($posyanduId, $month, $year) {
-                    $q->where('posyandu_id', $posyanduId)->whereMonth('tanggal_sesi', $month)->whereYear('tanggal_sesi', $year);
-                })->whereHas('petugas', function ($q) use ($user) {
-                    $q->where('users.id', $user->id);
-                })->exists();
-
-            if ($isAssignedMpasi) {
+            // Ditugaskan bulan itu lewat jadwal posyandu atau jadwal MPASI yang disetujui.
+            if ($posyanduId && $user->ditugaskanDiPosyandu((int) $posyanduId, $historicalDate)) {
                 return true;
             }
 

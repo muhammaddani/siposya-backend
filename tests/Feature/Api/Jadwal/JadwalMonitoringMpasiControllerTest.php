@@ -307,6 +307,35 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         $this->assertStringContainsString('Maret, Juni, September, atau Desember', $response->json('message'));
     }
 
+    public function test_persetujuan_mpasi_tidak_bisa_dibatalkan_setelah_sesi_induk_berjalan()
+    {
+        // FE4-ops#4/M20: sebelumnya MPASI yang sesinya aktif/selesai bisa diubah menjadi 'ditolak'.
+        foreach (['aktif', 'selesai'] as $statusSesi) {
+            $this->jadwalPosyandu->update(['status' => $statusSesi]);
+            $jadwalMpasi = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $this->jadwalPosyandu->id, 'status_acc' => 'disetujui']);
+            $jadwalMpasi->petugas()->attach($this->petugasGizi->id);
+
+            $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+                 ->patchJson('/api/v1/jadwal-mpasi/' . $jadwalMpasi->id . '/approve', ['status_acc' => 'ditolak', 'alasan_penolakan' => 'Batal'])
+                 ->assertStatus(422);
+
+            $this->assertDatabaseHas('jadwal_monitoring_mpasis', ['id' => $jadwalMpasi->id, 'status_acc' => 'disetujui']);
+            $jadwalMpasi->forceDelete();
+        }
+    }
+
+    public function test_approve_jadwal_mpasi_ditolak_jika_jadwal_induk_sudah_lewat()
+    {
+        $this->jadwalPosyandu->update(['tanggal_sesi' => now()->subDay()->toDateString()]);
+        $jadwalMpasi = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $this->jadwalPosyandu->id, 'status_acc' => 'menunggu']);
+        $jadwalMpasi->petugas()->attach($this->petugasGizi->id);
+
+        $this->actingAs($this->kepalaPuskesmas, 'sanctum')
+             ->patchJson('/api/v1/jadwal-mpasi/' . $jadwalMpasi->id . '/approve', ['status_acc' => 'disetujui'])
+             ->assertStatus(422)
+             ->assertJsonPath('message', 'Tanggal jadwal induk sudah lewat. Jadwal MPASI tidak dapat disetujui.');
+    }
+
     public function test_approve_jadwal_mpasi_ditolak_jika_jadwal_induk_bukan_bulan_monitoring()
     {
         $jadwalInduk = $this->jadwalPosyanduBulanBukanMonitoring();

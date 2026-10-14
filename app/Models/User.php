@@ -60,6 +60,34 @@ class User extends Authenticatable
     }
 
     /**
+     * Apakah nakes/petugas gizi ditugaskan di posyandu ini pada bulan $tanggal: sebagai petugas
+     * jadwal posyandu yang disetujui, atau petugas gizi jadwal MPASI yang disetujui.
+     * Dipakai untuk hak tulis (Controller::checkPosyanduAccess) dan penanda tombol di FE.
+     */
+    public function ditugaskanDiPosyandu(int $posyanduId, $tanggal = null): bool
+    {
+        $date = $tanggal ? Carbon::parse($tanggal) : now();
+
+        $diJadwalPosyandu = JadwalPosyandu::where('posyandu_id', $posyanduId)
+            ->whereMonth('tanggal_sesi', $date->month)
+            ->whereYear('tanggal_sesi', $date->year)
+            ->where('status_acc', 'disetujui')
+            ->whereHas('petugas', fn ($q) => $q->where('users.id', $this->id))
+            ->exists();
+
+        if ($diJadwalPosyandu) {
+            return true;
+        }
+
+        return JadwalMonitoringMpasi::where('status_acc', 'disetujui')
+            ->whereHas('jadwalPosyandu', function ($q) use ($posyanduId, $date) {
+                $q->where('posyandu_id', $posyanduId)->whereMonth('tanggal_sesi', $date->month)->whereYear('tanggal_sesi', $date->year);
+            })
+            ->whereHas('petugas', fn ($q) => $q->where('users.id', $this->id))
+            ->exists();
+    }
+
+    /**
      * Posyandu penugasan nakes/petugas gizi pada satu bulan. Role ini tidak terikat ke posyandu
      * (pivot posyandu_user), hanya ke jadwal: jadwal posyandu yang disetujui tempat ia menjadi
      * petugas, atau jadwal MPASI yang disetujui tempat ia menjadi petugas gizi.

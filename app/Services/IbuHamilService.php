@@ -237,6 +237,11 @@ class IbuHamilService
                 'created_by' => $userId,
             ]);
 
+            // TB yang diisi di form Hamil Baru memperbarui identitas ibu (sebelumnya dibuang diam-diam).
+            if (isset($data['tinggi_badan'])) {
+                $bumil->update(['tinggi_badan' => $data['tinggi_badan'], 'updated_by' => $userId]);
+            }
+
             DB::commit();
 
             return $kehamilanBaru;

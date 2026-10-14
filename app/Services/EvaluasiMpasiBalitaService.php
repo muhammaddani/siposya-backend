@@ -22,7 +22,7 @@ class EvaluasiMpasiBalitaService
         $isAhliGizi = in_array($role, ['petugas_gizi', 'koordinator_gizi']);
         $userId = $user->id;
 
-        $evaluasi->transform(function ($item) use ($role, $isAhliGizi, $userId) {
+        $evaluasi->transform(function ($item) use ($role, $isAhliGizi, $userId, $user) {
             $isToday = \Carbon\Carbon::parse($item->tanggal_monitoring)->isToday();
             $canEdit = false;
             $canDelete = false;
@@ -45,8 +45,12 @@ class EvaluasiMpasiBalitaService
                 $isSweeping = $kunjungan && $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
 
                 if ($isAhliGizi) {
-                    $canEdit = true;
-                    $canDelete = true;
+                    // Sama dengan cek simpan di controller: petugas gizi harus bertugas bulan ini
+                    // di posyandu pemilik evaluasi; koordinator gizi bebas.
+                    $boleh = $role === 'koordinator_gizi'
+                        || ($item->posyanduPemilikId() && $user->ditugaskanDiPosyandu($item->posyanduPemilikId()));
+                    $canEdit = $boleh;
+                    $canDelete = $boleh;
                 } else {
                     if ($isSweeping) {
                         if (in_array($role, ['kader', 'bidan', 'nakes'])) {

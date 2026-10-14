@@ -239,6 +239,21 @@ class IbuHamilControllerTest extends TestCase
         ]);
     }
 
+    public function test_tambah_kehamilan_menyimpan_tb_ke_identitas_ibu()
+    {
+        // FE2#3/M8: TB dari form Hamil Baru sebelumnya dibuang diam-diam.
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id, 'tinggi_badan' => 150]);
+
+        $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/bumil/' . $bumil->id . '/kehamilan', [
+            'kehamilan_ke' => 1,
+            'tinggi_badan' => 152.5,
+            'hpht_pendaftaran' => now()->subMonths(1)->format('Y-m-d'),
+            'kepemilikan_buku_kia' => 1,
+        ])->assertStatus(201);
+
+        $this->assertEquals(152.5, (float) $bumil->fresh()->tinggi_badan);
+    }
+
     public function test_bidan_can_tutup_kehamilan()
     {
         $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
