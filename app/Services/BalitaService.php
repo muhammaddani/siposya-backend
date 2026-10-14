@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Balita;
 use App\Models\IbuHamil;
+use Carbon\Carbon;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -171,7 +172,12 @@ class BalitaService
         if ($shouldAutoClose && $bumilToClose) {
             $kehamilanAktif = $bumilToClose->kehamilanAktif;
 
-            if ($kehamilanAktif) {
+            // Hanya bayi yang lahir setelah HPHT yang bisa menjadi hasil kehamilan aktif ini.
+            // Mendaftarkan kakak (lahir sebelum HPHT) tidak boleh menutup kehamilan yang sedang berjalan.
+            $lahirSetelahHpht = $kehamilanAktif?->hpht
+                && Carbon::parse($balita->tgl_lahir)->gte($kehamilanAktif->hpht);
+
+            if ($kehamilanAktif && $lahirSetelahHpht) {
                 $kehamilanAktif->update([
                     'status' => 'selesai',
                     'tanggal_selesai' => $balita->tgl_lahir,

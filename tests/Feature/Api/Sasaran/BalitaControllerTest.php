@@ -79,6 +79,68 @@ class BalitaControllerTest extends TestCase
         $this->assertDatabaseHas('balitas', ['nik' => '1301021234567800']);
     }
 
+    private function payloadBalitaAnakDari(string $nikIbu, string $tglLahir, string $nik): array
+    {
+        return [
+            'nik' => $nik,
+            'nomor_kk' => '1301021234567800',
+            'nama_anak' => 'Anak ' . $nik,
+            'anak_ke' => 1,
+            'tgl_lahir' => $tglLahir,
+            'jenis_kelamin' => 'P',
+            'usia_hamil' => 38,
+            'punya_buku_kia' => true,
+            'kia_bayi_kecil' => false,
+            'imd' => true,
+            'nama_ortu' => 'Ibu Test',
+            'nik_ortu' => $nikIbu,
+            'alamat_lengkap' => 'Alamat',
+            'nagari_id' => $this->nagari->id,
+            'posyandu_id' => $this->posyandu->id,
+        ];
+    }
+
+    private function buatIbuDenganKehamilanAktif(string $nik, $hpht): \App\Models\IbuHamil
+    {
+        $ibu = \App\Models\IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id, 'nik' => $nik]);
+        \App\Models\Kehamilan::create([
+            'ibu_hamil_id' => $ibu->id,
+            'kehamilan_ke' => 2,
+            'status' => 'aktif',
+            'hpht' => $hpht->format('Y-m-d'),
+        ]);
+
+        return $ibu;
+    }
+
+    public function test_daftar_kakak_tidak_menutup_kehamilan_ibu_yang_sedang_berjalan()
+    {
+        $nikIbu = '1301024107950001';
+        $ibu = $this->buatIbuDenganKehamilanAktif($nikIbu, now()->subMonths(4));
+
+        // Kakak lahir 3 tahun lalu, jauh sebelum HPHT kehamilan aktif.
+        $this->actingAs($this->bidan, 'sanctum')
+             ->postJson('/api/v1/sasaran/balita', $this->payloadBalitaAnakDari($nikIbu, now()->subYears(3)->format('Y-m-d'), '1301021234567810'))
+             ->assertStatus(201);
+
+        $this->assertDatabaseHas('kehamilans', ['ibu_hamil_id' => $ibu->id, 'status' => 'aktif']);
+    }
+
+    public function test_daftar_bayi_baru_lahir_menutup_kehamilan_ibu()
+    {
+        $nikIbu = '1301024107950002';
+        $ibu = $this->buatIbuDenganKehamilanAktif($nikIbu, now()->subMonths(9));
+        $tglLahir = now()->subDays(3)->format('Y-m-d');
+
+        $this->actingAs($this->bidan, 'sanctum')
+             ->postJson('/api/v1/sasaran/balita', $this->payloadBalitaAnakDari($nikIbu, $tglLahir, '1301021234567811'))
+             ->assertStatus(201);
+
+        $kehamilan = \App\Models\Kehamilan::where('ibu_hamil_id', $ibu->id)->firstOrFail();
+        $this->assertSame('selesai', $kehamilan->status);
+        $this->assertSame($tglLahir, $kehamilan->tanggal_selesai->format('Y-m-d'));
+    }
+
     public function test_can_show_balita_detail()
     {
         $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id]);
