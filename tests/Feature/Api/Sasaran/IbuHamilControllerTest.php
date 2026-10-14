@@ -162,6 +162,31 @@ class IbuHamilControllerTest extends TestCase
         ]);
     }
 
+    public function test_ibu_overdue_tetap_bisa_diedit_dan_hpht_dibatasi_12_bulan()
+    {
+        // BE3#9: HPHT > 11 bulan (kehamilan masih aktif, daftar overdue) sebelumnya selalu 422.
+        $hpht = now()->subMonths(11)->subDays(15)->format('Y-m-d');
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id, 'tanggal_lahir' => now()->subYears(25)->format('Y-m-d')]);
+        \App\Models\Kehamilan::create(['ibu_hamil_id' => $bumil->id, 'kehamilan_ke' => 1, 'status' => 'aktif', 'hpht' => $hpht, 'kepemilikan_buku_kia' => 1]);
+
+        $payload = fn (array $ubah) => array_merge([
+            'nik' => $bumil->nik, 'no_kk' => $bumil->no_kk, 'nama_ibu' => 'Ibu Overdue',
+            'tanggal_lahir' => $bumil->tanggal_lahir->format('Y-m-d'), 'alamat_lengkap' => 'Alamat',
+            'nagari_id' => $bumil->nagari_id, 'posyandu_id' => $bumil->posyandu_id,
+            'kehamilan_ke' => 1, 'berat_badan_sebelum_hamil' => null, 'lila_baseline' => null,
+            'hpht_pendaftaran' => $hpht, 'kepemilikan_buku_kia' => 1,
+        ], $ubah);
+
+        // HPHT tidak diubah: diterima walau > 11 bulan.
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id, $payload([]))->assertStatus(200);
+        // HPHT diubah ke lebih dari 12 bulan lalu: ditolak.
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id, $payload(['hpht_pendaftaran' => now()->subMonths(13)->format('Y-m-d')]))
+             ->assertStatus(422)->assertJsonValidationErrors(['hpht_pendaftaran']);
+        // HPHT dikoreksi ke 11,5 bulan lalu (masih <= 12 bulan): diterima.
+        $koreksi = now()->subMonths(11)->subDays(20)->format('Y-m-d');
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/bumil/' . $bumil->id, $payload(['hpht_pendaftaran' => $koreksi]))->assertStatus(200);
+    }
+
     public function test_bidan_can_destroy_ibu_hamil()
     {
         $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);

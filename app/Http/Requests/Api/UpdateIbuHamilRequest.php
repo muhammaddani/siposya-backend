@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Models\IbuHamil;
+use Carbon\Carbon;
 use Illuminate\Validation\Rule;
 
 class UpdateIbuHamilRequest extends BaseApiRequest
@@ -29,7 +31,22 @@ class UpdateIbuHamilRequest extends BaseApiRequest
             'berat_badan_sebelum_hamil' => ['nullable', 'numeric', 'min:30.0', 'max:150.0'], // KG
             'tinggi_badan' => ['nullable', 'numeric', 'min:100.0', 'max:200.0'], // CM
             'lila_baseline' => ['nullable', 'numeric', 'min:15.0', 'max:50.0'], // CM
-            'hpht_pendaftaran' => ['nullable', 'date', 'before_or_equal:today', 'after_or_equal:-11 months'],
+            // HPHT yang tidak diubah selalu diterima: kehamilan tetap aktif sampai 12 bulan, dan ibu
+            // overdue (>= 294 hari) justru paling perlu dirapikan datanya. Bila diubah, batasnya
+            // 12 bulan, sama dengan penutupan otomatis (pendaftaran baru tetap -11 bulan).
+            'hpht_pendaftaran' => [
+                'nullable', 'date', 'before_or_equal:today',
+                function ($attribute, $value, $fail) use ($id) {
+                    $hphtSekarang = IbuHamil::withoutGlobalScopes()->find($id)?->kehamilanAktif?->hpht;
+                    $tanggal = Carbon::parse($value)->startOfDay();
+                    if ($hphtSekarang && $tanggal->equalTo(Carbon::parse($hphtSekarang)->startOfDay())) {
+                        return;
+                    }
+                    if ($tanggal->lt(Carbon::today()->subMonths(12))) {
+                        $fail('Tanggal HPHT tidak boleh lebih dari 12 bulan yang lalu.');
+                    }
+                },
+            ],
 
             // Rekam Medis Dasar
             'riwayat_penyakit' => ['nullable', 'string'],
