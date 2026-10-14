@@ -33,7 +33,9 @@ Route::prefix('v1')->group(function () {
     // 🔓 RUTE PUBLIK (Tanpa Token)
     // ==========================================
     Route::post('/auth/login', [AuthController::class, 'login'])
-        ->middleware('throttle:60,1'); //ubah ke 5, 60 hanya untuk test pakai playwright
+        // Batas kasar per IP. Percobaan GAGAL dikunci per username+IP (5x/menit) di AuthService,
+        // sehingga login sah berulang (mis. Playwright) tetap aman.
+        ->middleware('throttle:60,1');
 
     // ==========================================
     // 🔒 RUTE TERPROTEKSI (Wajib Token Sanctum)
@@ -120,7 +122,8 @@ Route::prefix('v1')->group(function () {
         // ==========================================
         // 4. SASARAN (BALITA & BUMIL)
         // ==========================================
-        Route::get('/sasaran/check-nik/{nik}', [\App\Http\Controllers\Api\SasaranCheckController::class, 'checkNik'])->middleware('role:bidan,kader');
+        // Throttle per user: mencegah enumerasi NIK.
+        Route::get('/sasaran/check-nik/{nik}', [\App\Http\Controllers\Api\SasaranCheckController::class, 'checkNik'])->middleware(['role:bidan,kader', 'throttle:30,1']);
 
         Route::prefix('sasaran/balita')->group(function () {
             // Read-Only

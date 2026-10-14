@@ -343,4 +343,40 @@ class AuthControllerTest extends TestCase
             'causer_id' => $user->id,
         ]);
     }
+
+    public function test_login_dikunci_setelah_5_percobaan_gagal_untuk_username_yang_sama()
+    {
+        User::factory()->create(['username' => 'target', 'password' => Hash::make('password123')]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/login', ['username' => 'target', 'password' => 'salah'])->assertStatus(401);
+        }
+
+        // Percobaan ke-6, walau password benar, ditolak sampai jeda habis.
+        $this->postJson('/api/v1/auth/login', ['username' => 'target', 'password' => 'password123'])
+             ->assertStatus(429)
+             ->assertJsonPath('success', false);
+    }
+
+    public function test_login_berhasil_berulang_tidak_terkunci()
+    {
+        // Hanya percobaan GAGAL yang dihitung, sehingga login sah berulang (mis. e2e) tidak terkunci.
+        User::factory()->create(['username' => 'sering', 'password' => Hash::make('password123')]);
+
+        for ($i = 0; $i < 8; $i++) {
+            $this->postJson('/api/v1/auth/login', ['username' => 'sering', 'password' => 'password123'])->assertStatus(200);
+        }
+    }
+
+    public function test_login_berhasil_mereset_hitungan_gagal()
+    {
+        User::factory()->create(['username' => 'lupa', 'password' => Hash::make('password123')]);
+
+        foreach ([4, 4] as $jumlahGagal) {
+            for ($i = 0; $i < $jumlahGagal; $i++) {
+                $this->postJson('/api/v1/auth/login', ['username' => 'lupa', 'password' => 'salah'])->assertStatus(401);
+            }
+            $this->postJson('/api/v1/auth/login', ['username' => 'lupa', 'password' => 'password123'])->assertStatus(200);
+        }
+    }
 }

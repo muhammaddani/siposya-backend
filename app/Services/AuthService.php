@@ -5,12 +5,19 @@ namespace App\Services;
 use App\Models\Posyandu;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AuthService
 {
+    /** Batas percobaan login GAGAL per username + IP sebelum dikunci sementara. */
+    private const MAKS_LOGIN_GAGAL = 5;
+
+    private const DURASI_KUNCI_DETIK = 60;
+
     /**
      * Otentikasi User (Login)
      */
@@ -25,15 +32,26 @@ class AuthService
             throw new ValidationException($validator);
         }
 
+        // Hanya percobaan gagal yang dihitung (login sah berulang tidak terkunci).
+        $kunciLogin = 'login:'.Str::lower($credentials['username']).'|'.$ip;
+        if (RateLimiter::tooManyAttempts($kunciLogin, self::MAKS_LOGIN_GAGAL)) {
+            $detik = RateLimiter::availableIn($kunciLogin);
+            throw new \Exception("Terlalu banyak percobaan login gagal. Coba lagi dalam {$detik} detik.", 429);
+        }
+
         $user = User::with('posyandus.nagari')->where('username', $credentials['username'])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->getAuthPassword())) {
+            RateLimiter::hit($kunciLogin, self::DURASI_KUNCI_DETIK);
+
             activity('auth')
                 ->withProperties(['username' => $credentials['username'], 'ip' => $ip, 'user_agent' => $userAgent])
                 ->log('login_failed');
 
             throw new \Exception('Username atau password salah.', 401);
         }
+
+        RateLimiter::clear($kunciLogin);
 
         // Generate Token Sanctum dengan masa berlaku 10 jam (600 menit)
         $token = $user->createToken('posyandu-token', ['*'], now()->addMinutes(600))->plainTextToken;
