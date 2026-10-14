@@ -5,9 +5,9 @@ namespace App\Services;
 use App\Models\KunjunganBalita;
 use App\Models\JadwalPosyandu;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Pagination\LengthAwarePaginator;
-use App\Services\ZScoreCalculator;
 
 class KunjunganBalitaService
 {
@@ -80,13 +80,7 @@ class KunjunganBalitaService
      */
     public function checkInBalita(\App\Models\Balita $balita, int $userId): array
     {
-        $session = JadwalPosyandu::where('posyandu_id', $balita->posyandu_id)
-            ->where('status', 'aktif')
-            ->first();
-
-        if (!$session) {
-            throw new \Exception('Gagal Mendaftar: Sesi Posyandu belum dibuka oleh Bidan.', 422);
-        }
+        $session = JadwalPosyandu::sesiCheckInHariIni($balita->posyandu_id);
 
         // Umur dinilai pada tanggal sesi; anak yang sudah 60 bulan belum tentu sudah diluluskan.
         if (! $balita->isSasaranPadaTanggal($session->tanggal_sesi)) {
@@ -114,6 +108,10 @@ class KunjunganBalitaService
             DB::commit();
 
             return ['data' => $kunjungan, 'message' => 'Check-in berhasil.'];
+        } catch (UniqueConstraintViolationException $e) {
+            // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
+            DB::rollBack();
+            throw new \Exception('Balita ini sudah melakukan check-in hari ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

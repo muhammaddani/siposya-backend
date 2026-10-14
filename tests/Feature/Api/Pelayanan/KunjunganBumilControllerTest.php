@@ -457,4 +457,15 @@ class KunjunganBumilControllerTest extends TestCase
                      ->assertJsonPath('success', true);
         }
     }
+
+    public function test_check_in_bumil_ditolak_jika_hanya_ada_sesi_aktif_lama()
+    {
+        $this->jadwal->update(['tanggal_sesi' => Carbon::yesterday()->format('Y-m-d')]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')
+             ->postJson('/api/v1/kunjungan/bumil/check-in', ['id' => $this->bumil->id])
+             ->assertStatus(422);
+
+        $this->assertStringContainsString('belum ditutup', $response->json('message'));
+    }
 }

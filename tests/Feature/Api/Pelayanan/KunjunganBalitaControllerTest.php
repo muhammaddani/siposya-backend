@@ -435,4 +435,41 @@ class KunjunganBalitaControllerTest extends TestCase
                      ->assertJsonPath('success', true);
         }
     }
+
+    public function test_check_in_ditolak_jika_hanya_ada_sesi_aktif_lama_yang_belum_ditutup()
+    {
+        // Sesi kemarin lupa ditutup; tidak ada sesi hari ini.
+        $this->jadwal->update(['tanggal_sesi' => Carbon::yesterday()->format('Y-m-d')]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')
+             ->postJson('/api/v1/kunjungan/balita/check-in', ['id' => $this->balita->id])
+             ->assertStatus(422);
+
+        $this->assertStringContainsString('belum ditutup', $response->json('message'));
+        $this->assertDatabaseMissing('kunjungan_balitas', ['balita_id' => $this->balita->id]);
+    }
+
+    public function test_database_menolak_kunjungan_ganda_untuk_sesi_yang_sama()
+    {
+        // Pengaman terakhir terhadap check-in bersamaan (race condition).
+        $data = [
+            'balita_id' => $this->balita->id,
+            'jadwal_posyandu_id' => $this->jadwal->id,
+            'tgl_kunjungan' => Carbon::today()->format('Y-m-d'),
+            'status_pelayanan' => 'antri_meja_2',
+            'jenis_kunjungan' => 'posyandu',
+        ];
+        KunjunganBalita::create($data);
+
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        KunjunganBalita::create($data);
+    }
+
+    public function test_check_in_ulang_boleh_setelah_kunjungan_dibatalkan()
+    {
+        $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/kunjungan/balita/check-in', ['id' => $this->balita->id])->assertStatus(201);
+        KunjunganBalita::where('balita_id', $this->balita->id)->first()->delete(); // soft delete (batal)
+
+        $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/kunjungan/balita/check-in', ['id' => $this->balita->id])->assertStatus(201);
+    }
 }

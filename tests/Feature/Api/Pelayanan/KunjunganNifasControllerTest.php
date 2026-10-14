@@ -406,7 +406,7 @@ class KunjunganNifasControllerTest extends TestCase
             'id' => $this->bumil->id
         ]);
         $response->assertStatus(422)
-                 ->assertJsonPath('message', 'Tidak ada sesi Posyandu yang sedang aktif hari ini untuk posyandu ibu ini.');
+                 ->assertJsonPath('message', 'Gagal Mendaftar: Sesi Posyandu belum dibuka oleh Bidan.');
     }
 
     public function test_langkah_2_gagal_jika_validasi_kosong_atau_negatif()
@@ -477,5 +477,27 @@ class KunjunganNifasControllerTest extends TestCase
             $response->assertStatus(200)
                      ->assertJsonPath('success', true);
         }
+    }
+
+    public function test_check_in_nifas_mencatat_tanggal_kunjungan_sama_dengan_tanggal_sesi()
+    {
+        $this->actingAs($this->kader, 'sanctum')
+             ->postJson('/api/v1/kunjungan/nifas/check-in', ['id' => $this->bumil->id])
+             ->assertStatus(201);
+
+        $kunjungan = \App\Models\KunjunganNifas::where('kehamilan_id', $this->kehamilan->id)->firstOrFail();
+        $this->assertSame(Carbon::today()->format('Y-m-d'), $kunjungan->tanggal_kunjungan->format('Y-m-d'));
+        $this->assertSame(Carbon::today()->format('Y-m-d'), (string) \DB::table('kunjungan_nifas')->where('id', $kunjungan->id)->value('tanggal_kunjungan'));
+    }
+
+    public function test_check_in_nifas_ditolak_jika_hanya_ada_sesi_aktif_lama()
+    {
+        $this->jadwal->update(['tanggal_sesi' => Carbon::yesterday()->format('Y-m-d')]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')
+             ->postJson('/api/v1/kunjungan/nifas/check-in', ['id' => $this->bumil->id])
+             ->assertStatus(422);
+
+        $this->assertStringContainsString('belum ditutup', $response->json('message'));
     }
 }

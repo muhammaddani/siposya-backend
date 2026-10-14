@@ -6,6 +6,7 @@ use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
 use App\Models\KunjunganNifas;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -92,15 +93,8 @@ class KunjunganNifasService
             throw new \Exception('Masa Nifas ibu ini (42 hari pasca-salin) telah terlewati.', 422);
         }
 
-        // Cek sesi posyandu hari ini yang sedang aktif
-        $sesiAktif = JadwalPosyandu::where('posyandu_id', $bumil->posyandu_id)
-            ->where('status', 'aktif')
-            ->whereDate('tanggal_sesi', now()->toDateString())
-            ->first();
-
-        if (! $sesiAktif) {
-            throw new \Exception('Tidak ada sesi Posyandu yang sedang aktif hari ini untuk posyandu ibu ini.');
-        }
+        // Sesi posyandu hari ini yang sedang aktif
+        $sesiAktif = JadwalPosyandu::sesiCheckInHariIni($bumil->posyandu_id);
 
         // Cek apakah sudah check-in hari ini
         $sudahCheckin = KunjunganNifas::where('kehamilan_id', $kehamilan->id)
@@ -118,7 +112,7 @@ class KunjunganNifasService
             $kunjungan = KunjunganNifas::create([
                 'kehamilan_id' => $kehamilan->id,
                 'jadwal_posyandu_id' => $sesiAktif->id,
-                'tanggal_kunjungan' => now(),
+                'tanggal_kunjungan' => Carbon::parse($sesiAktif->tanggal_sesi)->toDateString(),
                 'status_pelayanan' => 'antri_meja_2',
                 'jenis_kunjungan' => 'posyandu',
                 'kader_pendaftaran_id' => $userId,
@@ -127,6 +121,10 @@ class KunjunganNifasService
             DB::commit();
 
             return $kunjungan;
+        } catch (UniqueConstraintViolationException $e) {
+            // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
+            DB::rollBack();
+            throw new \Exception('Ibu Nifas ini sudah melakukan check-in hari ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

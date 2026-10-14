@@ -6,6 +6,7 @@ use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
 use App\Models\KunjunganBumil;
 use Carbon\Carbon;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -71,13 +72,7 @@ class KunjunganBumilService
      */
     public function checkInBumil(IbuHamil $bumil, int $userId): array
     {
-        $session = JadwalPosyandu::where('posyandu_id', $bumil->posyandu_id)
-            ->where('status', 'aktif')
-            ->first();
-
-        if (! $session) {
-            throw new \Exception('Gagal Mendaftar: Sesi Posyandu belum dibuka oleh Bidan.', 422);
-        }
+        $session = JadwalPosyandu::sesiCheckInHariIni($bumil->posyandu_id);
 
         if (! $bumil->kehamilanAktif) {
             throw new \Exception('Gagal Mendaftar: Ibu hamil ini tidak memiliki status kehamilan aktif. Silakan tambahkan riwayat kehamilan baru terlebih dahulu.', 422);
@@ -108,6 +103,10 @@ class KunjunganBumilService
                 'message' => 'Check-in Ibu Hamil berhasil.',
                 'data' => $kunjungan,
             ];
+        } catch (UniqueConstraintViolationException $e) {
+            // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
+            DB::rollBack();
+            throw new \Exception('Ibu Hamil ini sudah melakukan check-in hari ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
