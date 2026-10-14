@@ -41,7 +41,8 @@ class UserController extends Controller
             $request->search,
             $request->role,
             $request->posyandu_id,
-            $request->query('limit')
+            $request->query('limit'),
+            $request->user()->role !== 'admin'
         );
 
         return response()->json([

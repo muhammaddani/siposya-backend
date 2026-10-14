@@ -66,14 +66,30 @@ class EvaluasiMpasiBalita extends Model
      */
     public function posyanduPemilikId(): ?int
     {
-        $jadwalPosyanduId = $this->jadwal_mpasi_id
-            ? JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($this->jadwal_mpasi_id)->value('jadwal_posyandu_id')
-            : null;
+        // Pakai relasi yang sudah di-eager-load (daftar evaluasi) agar tidak query per baris.
+        if ($this->relationLoaded('jadwalMpasi') && $this->jadwalMpasi?->relationLoaded('jadwalPosyandu')) {
+            return $this->jadwalMpasi->jadwalPosyandu?->posyandu_id ?? $this->balita?->posyandu_id;
+        }
+
+        $jadwalPosyanduId = $this->jadwalPosyanduIdSesi();
         $pemilik = $jadwalPosyanduId
             ? JadwalPosyandu::withoutGlobalScopes()->whereKey($jadwalPosyanduId)->value('posyandu_id')
             : null;
 
         return $pemilik ?? $this->balita?->posyandu_id;
+    }
+
+    /** jadwal_posyandu_id sesi tempat monitoring dilakukan (lewat jadwal MPASI-nya). */
+    private function jadwalPosyanduIdSesi(): ?int
+    {
+        if (! $this->jadwal_mpasi_id) {
+            return null;
+        }
+        if ($this->relationLoaded('jadwalMpasi')) {
+            return $this->jadwalMpasi?->jadwal_posyandu_id;
+        }
+
+        return JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($this->jadwal_mpasi_id)->value('jadwal_posyandu_id');
     }
 
     /**
@@ -95,11 +111,7 @@ class EvaluasiMpasiBalita extends Model
 
     public function kunjunganTerkait(): ?KunjunganBalita
     {
-        $jadwalPosyanduId = $this->jadwal_mpasi_id
-            ? JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($this->jadwal_mpasi_id)->value('jadwal_posyandu_id')
-            : null;
-
-        return static::kunjunganUntuk($this->balita_id, $jadwalPosyanduId, $this->tanggal_monitoring);
+        return static::kunjunganUntuk($this->balita_id, $this->jadwalPosyanduIdSesi(), $this->tanggal_monitoring);
     }
 
     public function jadwalMpasi(): BelongsTo

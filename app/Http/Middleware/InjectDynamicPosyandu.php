@@ -25,8 +25,13 @@ class InjectDynamicPosyandu
 
         // Hanya jalankan logika ini jika user ada dan memiliki Clinical Global Role
         if ($user && $user->isClinicalGlobalRole()) {
-            $currentMonth = $request->query('bulan') ?? Carbon::now()->month;
-            $currentYear = $request->query('tahun') ?? Carbon::now()->year;
+            // Nilai query yang bukan bulan/tahun wajar diabaikan (pakai bulan berjalan): `?tahun=abc`
+            // sebelumnya diteruskan mentah ke whereYear dan menjadi 500 di PostgreSQL. Validasi
+            // per endpoint (mis. ekspor, dasbor) tetap berlaku di controller masing-masing.
+            $bulan = filter_var($request->query('bulan'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 12]]);
+            $tahun = filter_var($request->query('tahun'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 2000, 'max_range' => 2100]]);
+            $currentMonth = $bulan !== false ? $bulan : Carbon::now()->month;
+            $currentYear = $tahun !== false ? $tahun : Carbon::now()->year;
 
             // Posyandu dari jadwal disetujui bulan ini (lihat User::posyanduPenugasanJadwal).
             $assignedPosyandus = $user->posyanduPenugasanJadwal($currentMonth, $currentYear);

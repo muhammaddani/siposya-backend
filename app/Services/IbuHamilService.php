@@ -257,6 +257,11 @@ class IbuHamilService
             DB::commit();
 
             return $kehamilanBaru;
+        } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
+            // Dua permintaan "Hamil Baru" bersamaan: index unik kehamilans_ibu_aktif_unique menolak
+            // kehamilan aktif kedua; laporkan sama seperti pengecekan di atas, bukan 500.
+            DB::rollBack();
+            throw new \Exception('Ibu masih memiliki kehamilan aktif. Harap selesaikan (Catat Persalinan/Keguguran) kehamilan sebelumnya terlebih dahulu sebelum mendaftarkan kehamilan baru.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

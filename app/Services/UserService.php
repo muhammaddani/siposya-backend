@@ -7,9 +7,13 @@ use Illuminate\Support\Facades\DB;
 
 class UserService
 {
-    public function getPaginatedUsers(?string $search = null, ?string $role = null, ?int $posyanduId = null, ?string $limit = null)
+    public function getPaginatedUsers(?string $search = null, ?string $role = null, ?int $posyanduId = null, ?string $limit = null, bool $kolomPublikSaja = false)
     {
-        $query = User::with('posyandus.nagari');
+        // Non-admin (koordinator: memilih petugas jadwal) hanya butuh id/nama/role; nip, no_hp,
+        // alamat, dan penugasan tidak dikirim (BE2#9).
+        $query = $kolomPublikSaja
+            ? User::query()->select(explode(',', User::KOLOM_PUBLIK))
+            : User::with('posyandus.nagari');
 
         if ($search) {
             $like = DB::getDriverName() === 'pgsql' ? 'ilike' : 'like';

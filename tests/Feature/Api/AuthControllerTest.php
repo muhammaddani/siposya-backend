@@ -267,6 +267,15 @@ class AuthControllerTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors(['jenis_kelamin']);
     }
 
+    public function test_parameter_bulan_tahun_tidak_valid_dari_nakes_tidak_500()
+    {
+        // BE1#2: middleware meneruskan `tahun` mentah ke whereYear; `abc` menjadi 500 di PostgreSQL.
+        $nakes = User::factory()->create(['role' => 'nakes']);
+        foreach (['tahun=abc', 'bulan=abc', 'bulan=13', 'tahun=2026&bulan=2'] as $query) {
+            $this->actingAs($nakes, 'sanctum')->getJson('/api/v1/auth/me?' . $query)->assertStatus(200);
+        }
+    }
+
     public function test_update_profil_gagal_jika_jenis_kelamin_tidak_valid()
     {
         $user = User::factory()->create();

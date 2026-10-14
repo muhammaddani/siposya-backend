@@ -14,15 +14,25 @@ class EvaluasiMpasiBalitaService
      */
     public function getEvaluasiByBalitaId(int $balitaId, $user)
     {
+        // Eager load: accessor umur_bulan/nik_balita (balita) dan hak edit (jadwal MPASI, petugas,
+        // posyandu sesi) sebelumnya me-lazy-load per baris (BE1#12).
         $evaluasi = EvaluasiMpasiBalita::where('balita_id', $balitaId)
+            ->with([
+                'balita',
+                'jadwalMpasi' => fn ($q) => $q->withoutGlobalScopes()->with([
+                    'petugas:'.\App\Models\User::KOLOM_PUBLIK,
+                    'jadwalPosyandu' => fn ($j) => $j->withoutGlobalScopes()->select('id', 'posyandu_id', 'tanggal_sesi'),
+                ]),
+            ])
             ->orderBy('tanggal_monitoring', 'desc')
             ->get();
+        $penugasan = []; // posyandu_id => bool, dicek sekali per posyandu
 
         $role = $user->role;
         $isAhliGizi = in_array($role, ['petugas_gizi', 'koordinator_gizi']);
         $userId = $user->id;
 
-        $evaluasi->transform(function ($item) use ($role, $isAhliGizi, $userId, $user) {
+        $evaluasi->transform(function ($item) use ($role, $isAhliGizi, $userId, $user, &$penugasan) {
             $isToday = \Carbon\Carbon::parse($item->tanggal_monitoring)->isToday();
             $canEdit = false;
             $canDelete = false;
@@ -34,7 +44,7 @@ class EvaluasiMpasiBalitaService
                         $canDelete = true;
                     } else if ($role === 'petugas_gizi') {
                         $jadwal = $item->jadwalMpasi;
-                        if ($jadwal && $jadwal->petugas()->where('users.id', $userId)->exists()) {
+                        if ($jadwal && $jadwal->petugas->contains('id', $userId)) {
                             $canEdit = true;
                             $canDelete = true;
                         }
@@ -47,8 +57,11 @@ class EvaluasiMpasiBalitaService
                 if ($isAhliGizi) {
                     // Sama dengan cek simpan di controller: petugas gizi harus bertugas bulan ini
                     // di posyandu pemilik evaluasi; koordinator gizi bebas.
-                    $boleh = $role === 'koordinator_gizi'
-                        || ($item->posyanduPemilikId() && $user->ditugaskanDiPosyandu($item->posyanduPemilikId()));
+                    $pemilik = $item->posyanduPemilikId();
+                    if ($pemilik && ! array_key_exists($pemilik, $penugasan)) {
+                        $penugasan[$pemilik] = $user->ditugaskanDiPosyandu($pemilik);
+                    }
+                    $boleh = $role === 'koordinator_gizi' || ($pemilik && $penugasan[$pemilik]);
                     $canEdit = $boleh;
                     $canDelete = $boleh;
                 } else {
@@ -190,7 +203,7 @@ class EvaluasiMpasiBalitaService
         $isAhliGizi = in_array($role, ['petugas_gizi', 'koordinator_gizi']);
 
         if (!$isAhliGizi) {
-            abort(403, 'Akses ditolak. Hak menghapus rekam medis MPASI secara permanen HANYA dimiliki oleh Ahli Gizi.');
+            abort(403, 'Akses ditolak. Hak menghapus rekam medis MPASI HANYA dimiliki oleh Ahli Gizi.');
         }
 
         if ($role === 'petugas_gizi') {

@@ -295,7 +295,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         foreach ([$this->kader, $this->bidan, $this->nakes] as $roleUser) {
             $response = $this->actingAs($roleUser, 'sanctum')->deleteJson('/api/v1/monitoring-mpasi/' . $evaluasi->id);
             $response->assertStatus(403)
-                     ->assertJsonPath('message', 'Akses ditolak. Hak menghapus rekam medis MPASI secara permanen HANYA dimiliki oleh Ahli Gizi.');
+                     ->assertJsonPath('message', 'Akses ditolak. Hak menghapus rekam medis MPASI HANYA dimiliki oleh Ahli Gizi.');
         }
         
         // Petugas Gizi Assigned BERHASIL
@@ -503,6 +503,29 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         $this->assertFalse($flags($this->petugas_gizi_unassigned)['can_edit']);
         $this->assertFalse($flags($this->petugas_gizi_unassigned)['can_delete']);
         $this->assertTrue($flags($this->koordinator_gizi)['can_edit']);
+    }
+
+    public function test_jumlah_query_daftar_evaluasi_tidak_bertambah_per_baris()
+    {
+        // BE1#12: accessor & hak edit dulu me-lazy-load per baris (6 evaluasi: 22 query petugas gizi).
+        $hitungQuery = function (int $jumlahEvaluasi): int {
+            $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => now()->subMonths(22)->toDateString()]);
+            foreach (range(1, $jumlahEvaluasi) as $i) {
+                $sesi = JadwalPosyandu::create(['posyandu_id' => $this->posyandu->id, 'tanggal_sesi' => now()->subMonths($i * 3)->subDays($jumlahEvaluasi)->toDateString(), 'status_acc' => 'disetujui', 'status' => 'selesai', 'created_by' => $this->admin->id]);
+                $jm = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $sesi->id, 'status_acc' => 'disetujui']);
+                $jm->petugas()->attach($this->petugas_gizi_assigned->id);
+                EvaluasiMpasiBalita::create(['balita_id' => $balita->id, 'jadwal_mpasi_id' => $jm->id, 'tanggal_monitoring' => $sesi->tanggal_sesi]);
+            }
+            \Illuminate\Support\Facades\DB::flushQueryLog();
+            \Illuminate\Support\Facades\DB::enableQueryLog();
+            $this->actingAs($this->petugas_gizi_assigned, 'sanctum')->getJson('/api/v1/monitoring-mpasi/balita/' . $balita->id)->assertOk();
+            $jumlah = count(\Illuminate\Support\Facades\DB::getQueryLog());
+            \Illuminate\Support\Facades\DB::disableQueryLog();
+
+            return $jumlah;
+        };
+
+        $this->assertSame($hitungQuery(2), $hitungQuery(6));
     }
 
     public function test_gagal_simpan_jika_sudah_ada_evaluasi_triwulan_ini()

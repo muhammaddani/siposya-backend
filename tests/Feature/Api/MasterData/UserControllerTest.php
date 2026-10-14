@@ -57,10 +57,25 @@ class UserControllerTest extends TestCase
                 'success',
                 'data' => [
                     'data' => [
-                        '*' => ['id', 'username', 'role']
+                        '*' => ['id', 'nama_lengkap', 'role']
                     ]
                 ]
             ]);
+    }
+
+    public function test_daftar_user_untuk_koordinator_hanya_kolom_publik()
+    {
+        // BE2#9: koordinator memilih petugas jadwal (cukup id & nama); data pribadi tidak dikirim.
+        User::factory()->create(['role' => 'nakes', 'nip' => '1987', 'no_hp' => '0812', 'alamat_lengkap' => 'Rumah']);
+        $koordinator = User::factory()->create(['role' => 'koordinator_imunisasi']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $untukKoordinator = $this->actingAs($koordinator, 'sanctum')->getJson('/api/v1/master/user?role=nakes&limit=all')->assertOk()->json('data.0');
+        $this->assertEqualsCanonicalizing(['id', 'nama_lengkap', 'role'], array_keys($untukKoordinator));
+
+        $untukAdmin = $this->actingAs($admin, 'sanctum')->getJson('/api/v1/master/user?role=nakes&limit=all')->assertOk()->json('data.0');
+        $this->assertSame('0812', $untukAdmin['no_hp']);
+        $this->assertArrayHasKey('posyandus', $untukAdmin);
     }
 
     #[DataProvider('roleDitolakMelihatUserProvider')]

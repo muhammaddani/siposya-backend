@@ -210,6 +210,26 @@ class IbuHamilControllerTest extends TestCase
         $this->assertSame('Nama Diubah', $ibu->fresh()->nama_ibu);
     }
 
+    public function test_database_menolak_kehamilan_aktif_kedua_untuk_ibu_yang_sama()
+    {
+        // BE3#14: pengecekan aplikasi bersifat check-then-insert; index unik parsial adalah pengaman
+        // terakhir bila dua "Hamil Baru" datang bersamaan.
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        \App\Models\Kehamilan::create(['ibu_hamil_id' => $bumil->id, 'kehamilan_ke' => 1, 'status' => 'aktif', 'hpht' => now()->subMonths(2)->toDateString(), 'kepemilikan_buku_kia' => 1]);
+
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        \App\Models\Kehamilan::create(['ibu_hamil_id' => $bumil->id, 'kehamilan_ke' => 2, 'status' => 'aktif', 'hpht' => now()->subMonth()->toDateString(), 'kepemilikan_buku_kia' => 1]);
+    }
+
+    public function test_kehamilan_selesai_tidak_dihitung_oleh_index_kehamilan_aktif()
+    {
+        $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
+        \App\Models\Kehamilan::create(['ibu_hamil_id' => $bumil->id, 'kehamilan_ke' => 1, 'status' => 'selesai', 'hpht' => now()->subYears(2)->toDateString(), 'tanggal_selesai' => now()->subYear()->toDateString(), 'kepemilikan_buku_kia' => 1]);
+        \App\Models\Kehamilan::create(['ibu_hamil_id' => $bumil->id, 'kehamilan_ke' => 2, 'status' => 'aktif', 'hpht' => now()->subMonth()->toDateString(), 'kepemilikan_buku_kia' => 1]);
+
+        $this->assertSame(2, $bumil->kehamilans()->count());
+    }
+
     public function test_bidan_can_destroy_ibu_hamil()
     {
         $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
