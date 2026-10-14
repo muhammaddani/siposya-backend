@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\KunjunganMilikPosyandu;
 use App\Models\Traits\PosyanduTenantScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,15 @@ class KunjunganNifas extends Model
 {
     use HasFactory, LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
+    use KunjunganMilikPosyandu;
+
+    /** Relasi ke sasaran, dipakai KunjunganMilikPosyandu::scopeDapatDibacaOleh. */
+    public const RELASI_SASARAN = 'kehamilan.ibu';
+
+    protected function posyanduSasaranSaatIni(): ?int
+    {
+        return $this->kehamilan?->ibu?->posyandu_id;
+    }
 
     protected $guarded = ['id'];
 

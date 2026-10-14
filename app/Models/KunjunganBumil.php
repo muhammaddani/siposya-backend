@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\KunjunganMilikPosyandu;
 use App\Models\Traits\PosyanduTenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,15 @@ class KunjunganBumil extends Model
 {
     use LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
+    use KunjunganMilikPosyandu;
+
+    /** Relasi ke sasaran, dipakai KunjunganMilikPosyandu::scopeDapatDibacaOleh. */
+    public const RELASI_SASARAN = 'ibuHamil';
+
+    protected function posyanduSasaranSaatIni(): ?int
+    {
+        return $this->ibuHamil?->posyandu_id;
+    }
 
     protected $fillable = [
         'jadwal_posyandu_id',
@@ -58,7 +68,8 @@ class KunjunganBumil extends Model
 
     public function ibuHamil(): BelongsTo
     {
-        return $this->belongsTo(IbuHamil::class)->withTrashed();
+        // Tanpa filter tenant: lihat KunjunganBalita::balita().
+        return $this->belongsTo(IbuHamil::class)->withTrashed()->withoutGlobalScope('posyandu_tenant');
     }
 
     public function kehamilan(): BelongsTo

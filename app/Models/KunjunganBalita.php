@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Traits\KunjunganMilikPosyandu;
 use App\Models\Traits\PosyanduTenantScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,15 @@ class KunjunganBalita extends Model
 {
     use LogsActivity, SoftDeletes;
     use PosyanduTenantScope;
+    use KunjunganMilikPosyandu;
+
+    /** Relasi ke sasaran, dipakai KunjunganMilikPosyandu::scopeDapatDibacaOleh. */
+    public const RELASI_SASARAN = 'balita';
+
+    protected function posyanduSasaranSaatIni(): ?int
+    {
+        return $this->balita?->posyandu_id;
+    }
 
     protected $fillable = [
         'jadwal_posyandu_id',
@@ -68,7 +78,9 @@ class KunjunganBalita extends Model
 
     public function balita(): BelongsTo
     {
-        return $this->belongsTo(Balita::class)->withTrashed();
+        // Tanpa filter tenant: posyandu pemilik kunjungan tetap melihat identitas pengunjungnya
+        // walau sasaran sudah pindah posyandu.
+        return $this->belongsTo(Balita::class)->withTrashed()->withoutGlobalScope('posyandu_tenant');
     }
 
     public function kaderPendaftaran(): BelongsTo

@@ -126,7 +126,7 @@ class KunjunganBumilController extends Controller
         ]);
 
         $kunjungan = KunjunganBumil::with(['ibuHamil', 'jadwalPosyandu'])->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->ukurBumil($kunjungan, $request->all(), auth()->user());
@@ -160,7 +160,7 @@ class KunjunganBumilController extends Controller
     public function catat(Request $request, $id)
     {
         $kunjungan = KunjunganBumil::with(['ibuHamil', 'jadwalPosyandu'])->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->catatBukuKia($kunjungan, auth()->user());
@@ -207,7 +207,7 @@ class KunjunganBumilController extends Controller
         ]);
 
         $kunjungan = KunjunganBumil::with(['ibuHamil', 'jadwalPosyandu'])->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->tindakanMedis($kunjungan, $validatedData, auth()->user());
@@ -254,7 +254,7 @@ class KunjunganBumilController extends Controller
         ]);
 
         $kunjungan = KunjunganBumil::with(['ibuHamil', 'jadwalPosyandu'])->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->edukasiBumil($kunjungan, $validatedData, auth()->user());
@@ -290,7 +290,7 @@ class KunjunganBumilController extends Controller
 
 
         $kunjungan = KunjunganBumil::with('ibuHamil')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'antri_meja_2') {
             return response()->json([
@@ -325,7 +325,7 @@ class KunjunganBumilController extends Controller
 
 
         $kunjungan = KunjunganBumil::with('ibuHamil')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->ibuHamil->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'mangkir') {
             return response()->json([

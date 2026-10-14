@@ -110,7 +110,7 @@ class EvaluasiMpasiBalitaController extends Controller
         }])->findOrFail($id);
         
         if ($evaluasi->balita && \Carbon\Carbon::parse($evaluasi->tanggal_monitoring)->isToday()) {
-            $this->checkPosyanduAccess($evaluasi->balita->posyandu_id);
+            $this->checkPosyanduAccess($evaluasi->posyanduPemilikId());
         }
         
         $data = $request->validated();
@@ -152,7 +152,7 @@ class EvaluasiMpasiBalitaController extends Controller
         }])->findOrFail($id);
         
         if ($evaluasi->balita && \Carbon\Carbon::parse($evaluasi->tanggal_monitoring)->isToday()) {
-            $this->checkPosyanduAccess($evaluasi->balita->posyandu_id);
+            $this->checkPosyanduAccess($evaluasi->posyanduPemilikId());
         }
         
         $this->evaluasiService->deleteEvaluasi($evaluasi, auth()->user());

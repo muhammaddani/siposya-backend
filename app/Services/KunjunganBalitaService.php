@@ -18,20 +18,13 @@ class KunjunganBalitaService
      */
     public function getKunjunganById(int $id, $user): KunjunganBalita
     {
-        $query = KunjunganBalita::with([
-            'balita', 'jadwalPosyandu', 'kaderPendaftaran', 'kaderPengukur', 
+        // Baca: pemilik kunjungan atau posyandu tempat balita terdaftar kini (riwayat).
+        return KunjunganBalita::dapatDibacaOleh($user)->with([
+            'balita', 'kaderPendaftaran', 'kaderPengukur',
             'kaderPencatat', 'nakesTindakan', 'kaderPenyuluh',
-            'balita.nagari', 'balita.posyandu'
-        ]);
-
-        if (!in_array($user->role, ['admin', 'kepala_puskesmas', 'koordinator_imunisasi', 'koordinator_gizi', 'nakes', 'petugas_gizi'])) {
-            $posyanduIds = $user->posyandus->pluck('id')->toArray();
-            $query->whereHas('balita', function ($q) use ($posyanduIds) {
-                $q->whereIn('posyandu_id', $posyanduIds);
-            });
-        }
-
-        return $query->findOrFail($id);
+            'balita.nagari', 'balita.posyandu',
+            'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
+        ])->findOrFail($id);
     }
 
     private function checkRoleAccess($kunjungan, $user, int $meja): bool

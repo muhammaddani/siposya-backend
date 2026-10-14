@@ -9,6 +9,7 @@ use App\Http\Requests\Api\UpdateIbuHamilRequest;
 use App\Http\Resources\IbuHamilResource;
 use App\Models\IbuHamil;
 use App\Models\Posyandu;
+use App\Models\User;
 use App\Services\IbuHamilService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -218,12 +219,15 @@ class IbuHamilController extends Controller
 
         $bumil = IbuHamil::with(['kehamilans' => function ($query) {
             $query->orderBy('kehamilan_ke', 'desc')
+                // Riwayat lengkap lintas posyandu (baca saja); tiap kunjungan membawa nama posyandunya.
                 ->with(['kunjungans' => function ($q) {
-                    $q->orderBy('tanggal_anc', 'asc')
-                        ->with(['kaderPengukur', 'nakesTindakan']);
+                    $q->withoutGlobalScope('posyandu_tenant')
+                        ->orderBy('tanggal_anc', 'asc')
+                        ->with(['kaderPengukur:'.User::KOLOM_PUBLIK, 'nakesTindakan:'.User::KOLOM_PUBLIK, 'jadwalPosyandu' => fn ($j) => $j->withoutGlobalScope('posyandu_tenant')->select('id', 'posyandu_id', 'tanggal_sesi')->with('posyandu:id,nama_posyandu')]);
                 }, 'kunjunganNifas' => function ($q) {
-                    $q->orderBy('tanggal_kunjungan', 'asc')
-                        ->with(['kaderPengukur', 'nakesTindakan']);
+                    $q->withoutGlobalScope('posyandu_tenant')
+                        ->orderBy('tanggal_kunjungan', 'asc')
+                        ->with(['kaderPengukur:'.User::KOLOM_PUBLIK, 'nakesTindakan:'.User::KOLOM_PUBLIK, 'jadwalPosyandu' => fn ($j) => $j->withoutGlobalScope('posyandu_tenant')->select('id', 'posyandu_id', 'tanggal_sesi')->with('posyandu:id,nama_posyandu')]);
                 }]);
         }])->findOrFail($id);
 

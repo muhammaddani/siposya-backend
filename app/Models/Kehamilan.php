@@ -77,7 +77,9 @@ class Kehamilan extends Model
 
     public function ibu(): BelongsTo
     {
-        return $this->belongsTo(IbuHamil::class, 'ibu_hamil_id')->withTrashed();
+        // Tanpa filter tenant: akses ke kehamilan selalu lewat induk yang sudah terotorisasi
+        // (ibu atau kunjungan milik posyandu).
+        return $this->belongsTo(IbuHamil::class, 'ibu_hamil_id')->withTrashed()->withoutGlobalScope('posyandu_tenant');
     }
 
     public function kunjungans(): HasMany

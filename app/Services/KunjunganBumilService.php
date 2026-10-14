@@ -19,12 +19,12 @@ class KunjunganBumilService
      */
     public function getKunjunganById(int $id, $user): KunjunganBumil
     {
-        $query = KunjunganBumil::with([
-            'ibuHamil', 'kehamilan', 'jadwalPosyandu', 'kaderPendaftaran', 'kaderPengukur',
+        // Baca: pemilik kunjungan atau posyandu tempat ibu terdaftar kini (riwayat).
+        return KunjunganBumil::dapatDibacaOleh($user)->with([
+            'ibuHamil', 'kehamilan', 'kaderPendaftaran', 'kaderPengukur',
             'kaderPencatat', 'nakesTindakan', 'kaderPenyuluh',
-        ]);
-
-        return $query->findOrFail($id);
+            'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
+        ])->findOrFail($id);
     }
 
     private function checkRoleAccess($kunjungan, $user, int $meja): bool

@@ -59,19 +59,16 @@ class KunjunganNifasService
 
     public function getKunjunganById($id, $user): KunjunganNifas
     {
-        $query = KunjunganNifas::with([
+        // Baca: pemilik kunjungan atau posyandu tempat ibu terdaftar kini (riwayat).
+        return KunjunganNifas::dapatDibacaOleh($user)->with([
             'kehamilan.ibu.posyandu',
-            'jadwalPosyandu',
             'kaderPendaftaran',
             'kaderPengukur',
             'kaderPencatat',
             'nakesTindakan',
             'kaderPenyuluh',
-        ]);
-
-        // Pengecekan posyandu_id kini ditangani secara otomatis oleh PosyanduTenantScope di tingkat Model.
-
-        return $query->findOrFail($id);
+            'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
+        ])->findOrFail($id);
     }
 
     /**

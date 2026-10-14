@@ -141,7 +141,7 @@ class KunjunganBalitaController extends Controller
         ]);
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->ukurBalita($kunjungan, $request->all(), auth()->user());
@@ -176,7 +176,7 @@ class KunjunganBalitaController extends Controller
     public function catat(Request $request, $id)
     {
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->catatKia($kunjungan, auth()->user());
@@ -232,7 +232,7 @@ class KunjunganBalitaController extends Controller
         ]);
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->tindakanMedis($kunjungan, $validatedData, auth()->user());
@@ -283,7 +283,7 @@ class KunjunganBalitaController extends Controller
         ]);
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->edukasi($kunjungan, $validatedData, auth()->user());
@@ -318,7 +318,7 @@ class KunjunganBalitaController extends Controller
 
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'mangkir') {
             return response()->json([
@@ -375,7 +375,7 @@ class KunjunganBalitaController extends Controller
 
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->balita->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'antri_meja_2') {
             return response()->json([

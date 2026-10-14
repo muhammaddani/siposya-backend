@@ -56,7 +56,24 @@ class EvaluasiMpasiBalita extends Model
 
     public function balita(): BelongsTo
     {
-        return $this->belongsTo(Balita::class)->withTrashed();
+        // Tanpa filter tenant: evaluasi tetap terbaca utuh oleh pemilik jadwal walau balita pindah.
+        return $this->belongsTo(Balita::class)->withTrashed()->withoutGlobalScope('posyandu_tenant');
+    }
+
+    /**
+     * Posyandu pemilik evaluasi: posyandu jadwal sesi tempat monitoring dilakukan,
+     * bukan posyandu balita saat ini (sama dengan KunjunganMilikPosyandu).
+     */
+    public function posyanduPemilikId(): ?int
+    {
+        $jadwalPosyanduId = $this->jadwal_mpasi_id
+            ? JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($this->jadwal_mpasi_id)->value('jadwal_posyandu_id')
+            : null;
+        $pemilik = $jadwalPosyanduId
+            ? JadwalPosyandu::withoutGlobalScopes()->whereKey($jadwalPosyanduId)->value('posyandu_id')
+            : null;
+
+        return $pemilik ?? $this->balita?->posyandu_id;
     }
 
     public function jadwalMpasi(): BelongsTo

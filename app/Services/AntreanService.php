@@ -91,7 +91,7 @@ class AntreanService
                             ->whereYear('tgl_kunjungan', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('balita', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', $status)
             ->get();
 
@@ -105,7 +105,7 @@ class AntreanService
                             ->whereYear('tanggal_anc', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('ibuHamil', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', $status)
             ->get();
 
@@ -119,7 +119,7 @@ class AntreanService
                             ->whereYear('tanggal_kunjungan', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('kehamilan.ibu', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', $status)
             ->get();
 
@@ -157,7 +157,7 @@ class AntreanService
                             ->whereYear('tgl_kunjungan', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('balita', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', '!=', 'mangkir') // Jangan tampilkan mangkir di hari_ini
             ->get();
 
@@ -172,7 +172,7 @@ class AntreanService
                             ->whereYear('tanggal_anc', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('ibuHamil', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', '!=', 'mangkir')
             ->get();
 
@@ -187,7 +187,7 @@ class AntreanService
                             ->whereYear('tanggal_kunjungan', $currentYear);
                     });
             })
-            ->when(! empty($posyanduIds), fn ($q) => $q->whereHas('kehamilan.ibu', fn ($b) => $b->whereIn('posyandu_id', $posyanduIds)))
+            ->when(! empty($posyanduIds), fn ($q) => $q->milikPosyandu($posyanduIds))
             ->where('status_pelayanan', '!=', 'mangkir')
             ->get();
 
@@ -214,7 +214,7 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tgl_kunjungan', $currentMonth)
             ->whereYear('tgl_kunjungan', $currentYear)
-            ->whereHas('balita', fn ($q) => $q->whereIn('posyandu_id', $posyanduIds))
+            ->milikPosyandu($posyanduIds)
             ->get()
             ->map(function ($k) {
                 $balita = $k->balita;
@@ -228,7 +228,7 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_anc', $currentMonth)
             ->whereYear('tanggal_anc', $currentYear)
-            ->whereHas('ibuHamil', fn ($q) => $q->whereIn('posyandu_id', $posyanduIds))
+            ->milikPosyandu($posyanduIds)
             ->get()
             ->map(function ($k) {
                 $bumil = $k->ibuHamil;
@@ -242,7 +242,7 @@ class AntreanService
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_kunjungan', $currentMonth)
             ->whereYear('tanggal_kunjungan', $currentYear)
-            ->whereHas('kehamilan.ibu', fn ($q) => $q->whereIn('posyandu_id', $posyanduIds))
+            ->milikPosyandu($posyanduIds)
             ->get()
             ->map(function ($k) {
                 $bumil = $k->kehamilan->ibu;

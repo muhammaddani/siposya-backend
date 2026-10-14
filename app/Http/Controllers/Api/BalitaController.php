@@ -8,6 +8,7 @@ use App\Http\Requests\Api\UpdateBalitaRequest;
 use App\Http\Resources\BalitaResource;
 use App\Models\Balita;
 use App\Models\Posyandu;
+use App\Models\User;
 use App\Services\BalitaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -253,9 +254,11 @@ class BalitaController extends Controller
         $this->checkPosyanduAccess($balita->posyandu_id, null, true);
 
         $balita = Balita::with(['kunjungans' => function ($query) {
-            // Urutkan dari kunjungan paling lama ke paling baru untuk keperluan grafik X-Axis
-            $query->orderBy('tgl_kunjungan', 'asc')
-                ->with(['kaderPengukur', 'nakesTindakan']); // Tarik juga nama PIC-nya
+            // Riwayat lengkap lintas posyandu (baca saja) untuk kesinambungan KMS setelah mutasi;
+            // tiap kunjungan membawa nama posyandu tempat layanan (pemiliknya).
+            $query->withoutGlobalScope('posyandu_tenant')
+                ->orderBy('tgl_kunjungan', 'asc')
+                ->with(['kaderPengukur:'.User::KOLOM_PUBLIK, 'nakesTindakan:'.User::KOLOM_PUBLIK, 'jadwalPosyandu' => fn ($j) => $j->withoutGlobalScope('posyandu_tenant')->select('id', 'posyandu_id', 'tanggal_sesi')->with('posyandu:id,nama_posyandu')]);
         }])->findOrFail($id);
 
         return response()->json([

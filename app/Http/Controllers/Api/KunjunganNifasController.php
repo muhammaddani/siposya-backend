@@ -122,7 +122,7 @@ class KunjunganNifasController extends Controller
     public function ukur(Request $request, $id)
     {
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         $validatedData = $request->validate([
             'berat_badan' => 'required|numeric|min:30|max:150',
@@ -162,7 +162,7 @@ class KunjunganNifasController extends Controller
     public function catat(Request $request, $id)
     {
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         try {
             $result = $this->service->catat($kunjungan, auth()->user());
@@ -203,7 +203,7 @@ class KunjunganNifasController extends Controller
     public function tindakan(Request $request, $id)
     {
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         $validatedData = $request->validate([
             'tekanan_darah' => 'required|string|max:10',
@@ -245,7 +245,7 @@ class KunjunganNifasController extends Controller
     public function edukasi(Request $request, $id)
     {
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         $validatedData = $request->validate([
             'edukasi' => 'required|string|max:1000',
@@ -284,7 +284,7 @@ class KunjunganNifasController extends Controller
 
 
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'mangkir') {
             return response()->json([
@@ -341,7 +341,7 @@ class KunjunganNifasController extends Controller
 
 
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
-        $this->checkPosyanduAccess($kunjungan->kehamilan->ibu->posyandu_id);
+        $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         if ($kunjungan->status_pelayanan !== 'antri_meja_2') {
             return response()->json([
