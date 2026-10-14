@@ -76,6 +76,32 @@ class EvaluasiMpasiBalita extends Model
         return $pemilik ?? $this->balita?->posyandu_id;
     }
 
+    /**
+     * Kunjungan tempat monitoring dilakukan: kunjungan balita di sesi jadwal MPASI-nya, pada
+     * tanggal monitoring (tanggal sesi untuk check-in, tanggal kunjungan rumah untuk sweeping).
+     */
+    public static function kunjunganUntuk(int $balitaId, ?int $jadwalPosyanduId, $tanggal): ?KunjunganBalita
+    {
+        if (! $jadwalPosyanduId) {
+            return null;
+        }
+
+        return KunjunganBalita::withoutGlobalScope('posyandu_tenant')
+            ->where('balita_id', $balitaId)
+            ->where('jadwal_posyandu_id', $jadwalPosyanduId)
+            ->whereDate('tgl_kunjungan', Carbon::parse($tanggal)->toDateString())
+            ->first();
+    }
+
+    public function kunjunganTerkait(): ?KunjunganBalita
+    {
+        $jadwalPosyanduId = $this->jadwal_mpasi_id
+            ? JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($this->jadwal_mpasi_id)->value('jadwal_posyandu_id')
+            : null;
+
+        return static::kunjunganUntuk($this->balita_id, $jadwalPosyanduId, $this->tanggal_monitoring);
+    }
+
     public function jadwalMpasi(): BelongsTo
     {
         return $this->belongsTo(JadwalMonitoringMpasi::class, 'jadwal_mpasi_id');

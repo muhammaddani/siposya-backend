@@ -10,39 +10,16 @@ class UpdateEvaluasiMpasiRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
+            // Tanggal monitoring mengikuti kunjungan (sesi atau sweeping) dan menentukan kunci
+            // riwayat, jadi tidak boleh diubah: memindahkannya akan melewati penguncian dua arah
+            // (data hari ini menjadi riwayat, atau riwayat terbuka lagi untuk kader).
             'tanggal_monitoring' => [
-                'required',
+                'sometimes',
                 'date',
-                'before_or_equal:today',
                 function ($attribute, $value, $fail) {
-                    $evalId = $this->route('id');
-                    if (! $evalId) {
-                        return;
-                    }
-
-                    $eval = EvaluasiMpasiBalita::find($evalId);
-                    if ($eval && $eval->balita && $eval->balita->tgl_lahir) {
-                        $tglMonitoring = Carbon::parse($value);
-                        $tglLahir = Carbon::parse($eval->balita->tgl_lahir);
-                        $umurBulan = (int) $tglLahir->diffInMonths($tglMonitoring);
-
-                        if ($umurBulan < 6 || $umurBulan > 23) {
-                            $fail("Usia anak saat monitoring adalah {$umurBulan} bulan. Evaluasi MPASI hanya untuk balita usia 6-23 bulan.");
-
-                            return;
-                        }
-
-                        $startOfQuarter = $tglMonitoring->copy()->startOfQuarter()->format('Y-m-d');
-                        $endOfQuarter = $tglMonitoring->copy()->endOfQuarter()->format('Y-m-d');
-
-                        $exists = EvaluasiMpasiBalita::where('balita_id', $eval->balita_id)
-                            ->whereBetween('tanggal_monitoring', [$startOfQuarter, $endOfQuarter])
-                            ->where('id', '!=', $evalId)
-                            ->exists();
-
-                        if ($exists) {
-                            $fail('Data gagal diperbarui: Balita sudah memiliki catatan evaluasi MPASI lain pada triwulan ini (Triwulan '.$tglMonitoring->quarter.' Tahun '.$tglMonitoring->year.'). Satu anak hanya boleh dievaluasi 1 kali per triwulan kalender.');
-                        }
+                    $eval = EvaluasiMpasiBalita::find($this->route('id'));
+                    if ($eval && Carbon::parse($value)->toDateString() !== $eval->tanggal_monitoring->toDateString()) {
+                        $fail('Tanggal monitoring tidak dapat diubah karena mengikuti tanggal kunjungan. Bila tanggalnya salah, hapus evaluasi ini lalu catat ulang pada kunjungan yang benar.');
                     }
                 },
             ],

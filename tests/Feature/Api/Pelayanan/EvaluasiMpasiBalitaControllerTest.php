@@ -352,6 +352,142 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
                       ->assertJsonValidationErrors(['tanggal_monitoring']);
     }
 
+    // ==========================================
+    // 6. INTEGRITAS TAUTAN & TANGGAL (BE3#11, BE3#12)
+    // ==========================================
+
+    private function checkIn(JadwalPosyandu $sesi, array $attr = []): KunjunganBalita
+    {
+        return KunjunganBalita::create(array_merge([
+            'jadwal_posyandu_id' => $sesi->id,
+            'balita_id' => $this->balita->id,
+            'tgl_kunjungan' => Carbon::parse($sesi->tanggal_sesi)->toDateString(),
+            'status_pelayanan' => 'antri_meja_5',
+            'jenis_kunjungan' => 'posyandu',
+        ], $attr));
+    }
+
+    public function test_evaluasi_ditolak_bila_jadwal_mpasi_milik_sesi_posyandu_lain()
+    {
+        // Kader berhak di kedua posyandu, jadi yang diuji adalah aturan tautan, bukan hak wilayah.
+        $this->kader->posyandus()->attach($this->posyanduLain->id);
+        $this->checkIn($this->jadwal);
+
+        $sesiLain = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyanduLain->id, 'tanggal_sesi' => Carbon::today(),
+            'status_acc' => 'disetujui', 'status' => 'aktif', 'created_by' => $this->admin->id,
+        ]);
+        $mpasiLain = JadwalMonitoringMpasi::create([
+            'posyandu_id' => $this->posyanduLain->id, 'jadwal_posyandu_id' => $sesiLain->id, 'status_acc' => 'disetujui',
+            'dijadwalkan_oleh' => $this->admin->id, 'acc_oleh' => $this->admin->id,
+        ]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi',
+            array_merge($this->payloadStore, ['jadwal_mpasi_id' => $mpasiLain->id]));
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('sesi jadwal MPASI ini', $response->json('message'));
+        $this->assertDatabaseCount('evaluasi_mpasi_balitas', 0);
+    }
+
+    public function test_kader_tanpa_hak_di_posyandu_jadwal_mpasi_ditolak()
+    {
+        $sesiLain = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyanduLain->id, 'tanggal_sesi' => Carbon::today(),
+            'status_acc' => 'disetujui', 'status' => 'aktif', 'created_by' => $this->admin->id,
+        ]);
+        $mpasiLain = JadwalMonitoringMpasi::create([
+            'posyandu_id' => $this->posyanduLain->id, 'jadwal_posyandu_id' => $sesiLain->id, 'status_acc' => 'disetujui',
+            'dijadwalkan_oleh' => $this->admin->id, 'acc_oleh' => $this->admin->id,
+        ]);
+        $this->checkIn($this->jadwal);
+
+        $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi',
+            array_merge($this->payloadStore, ['jadwal_mpasi_id' => $mpasiLain->id]))->assertStatus(403);
+        $this->assertDatabaseCount('evaluasi_mpasi_balitas', 0);
+    }
+
+    public function test_evaluasi_ditolak_bila_balita_belum_check_in()
+    {
+        $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $this->payloadStore);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('belum check-in', $response->json('message'));
+    }
+
+    public function test_evaluasi_ditolak_bila_balita_mangkir()
+    {
+        $this->checkIn($this->jadwal, ['status_pelayanan' => 'mangkir', 'jenis_kunjungan' => null]);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $this->payloadStore);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('mangkir', $response->json('message'));
+    }
+
+    public function test_kader_tidak_bisa_membuat_evaluasi_bertanggal_lampau_walau_ada_kunjungan()
+    {
+        $sesiKemarin = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id, 'tanggal_sesi' => Carbon::yesterday(),
+            'status_acc' => 'disetujui', 'status' => 'selesai', 'created_by' => $this->admin->id,
+        ]);
+        $mpasiKemarin = JadwalMonitoringMpasi::create([
+            'posyandu_id' => $this->posyandu->id, 'jadwal_posyandu_id' => $sesiKemarin->id, 'status_acc' => 'disetujui',
+            'dijadwalkan_oleh' => $this->admin->id, 'acc_oleh' => $this->admin->id,
+        ]);
+        $this->checkIn($sesiKemarin, ['status_pelayanan' => 'selesai']);
+
+        $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', array_merge($this->payloadStore, [
+            'jadwal_mpasi_id' => $mpasiKemarin->id,
+            'tanggal_monitoring' => Carbon::yesterday()->toDateString(),
+        ]));
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString('hari ini', $response->json('message'));
+        $this->assertDatabaseCount('evaluasi_mpasi_balitas', 0);
+    }
+
+    public function test_evaluasi_sweeping_memakai_tanggal_kunjungan_rumah()
+    {
+        // Sesi kemarin, kunjungan rumah hari ini: evaluasi dicatat dengan tanggal kunjungan rumah.
+        $sesiKemarin = JadwalPosyandu::create([
+            'posyandu_id' => $this->posyandu->id, 'tanggal_sesi' => Carbon::yesterday(),
+            'status_acc' => 'disetujui', 'status' => 'selesai', 'created_by' => $this->admin->id,
+        ]);
+        $mpasiKemarin = JadwalMonitoringMpasi::create([
+            'posyandu_id' => $this->posyandu->id, 'jadwal_posyandu_id' => $sesiKemarin->id, 'status_acc' => 'disetujui',
+            'dijadwalkan_oleh' => $this->admin->id, 'acc_oleh' => $this->admin->id,
+        ]);
+        $this->checkIn($sesiKemarin, ['tgl_kunjungan' => Carbon::today()->toDateString(), 'jenis_kunjungan' => 'kunjungan_rumah', 'status_pelayanan' => 'antri_meja_5']);
+
+        $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/monitoring-mpasi', array_merge($this->payloadStore, [
+            'jadwal_mpasi_id' => $mpasiKemarin->id,
+        ]))->assertStatus(201);
+    }
+
+    public function test_tanggal_monitoring_tidak_bisa_diubah_lewat_update()
+    {
+        $this->checkIn($this->jadwal);
+        $evaluasi = EvaluasiMpasiBalita::create(array_merge($this->payloadStore, ['created_by' => $this->kader->id]));
+
+        // Kader memindahkan evaluasi hari ini ke tanggal lampau (menjadi riwayat terkunci).
+        $this->actingAs($this->kader, 'sanctum')->putJson('/api/v1/monitoring-mpasi/' . $evaluasi->id, [
+            'tanggal_monitoring' => Carbon::yesterday()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors(['tanggal_monitoring']);
+
+        // Ahli gizi memindahkan riwayat ke hari ini (membuka kunci untuk kader).
+        $riwayat = EvaluasiMpasiBalita::create(array_merge($this->payloadStore, [
+            'tanggal_monitoring' => Carbon::today()->subMonths(4)->toDateString(),
+            'created_by' => $this->kader->id,
+        ]));
+        $this->actingAs($this->koordinator_gizi, 'sanctum')->putJson('/api/v1/monitoring-mpasi/' . $riwayat->id, [
+            'tanggal_monitoring' => Carbon::today()->toDateString(),
+        ])->assertStatus(422)->assertJsonValidationErrors(['tanggal_monitoring']);
+
+        $this->assertEquals(Carbon::today()->toDateString(), $evaluasi->fresh()->tanggal_monitoring->toDateString());
+        $this->assertEquals(Carbon::today()->subMonths(4)->toDateString(), $riwayat->fresh()->tanggal_monitoring->toDateString());
+    }
+
     public function test_gagal_simpan_jika_sudah_ada_evaluasi_triwulan_ini()
     {
         EvaluasiMpasiBalita::create(array_merge($this->payloadStore, ['created_by' => $this->kader->id]));

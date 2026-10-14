@@ -22,7 +22,7 @@ class StoreEvaluasiMpasiRequest extends BaseApiRequest
             'jadwal_mpasi_id' => [
                 'required',
                 Rule::exists('jadwal_monitoring_mpasis', 'id')->where(function ($query) {
-                    return $query->where('status_acc', 'disetujui');
+                    return $query->where('status_acc', 'disetujui')->whereNull('deleted_at');
                 })
             ],
             'tanggal_monitoring' => [

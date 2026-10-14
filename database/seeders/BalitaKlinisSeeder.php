@@ -120,7 +120,7 @@ class BalitaKlinisSeeder extends Seeder
 
             $nakesTindakanId = $jadwalHistori->petugas->first()->id ?? null;
 
-            KunjunganBalita::create([
+            $kunjunganHistori = KunjunganBalita::create([
                 'balita_id' => $balita->id, 
                 'jadwal_posyandu_id' => $jadwalHistori->id,
                 'tgl_kunjungan' => $isSweeping ? Carbon::parse($jadwalHistori->tanggal_sesi)->addDays(1)->format('Y-m-d') : $jadwalHistori->tanggal_sesi, 
@@ -155,7 +155,8 @@ class BalitaKlinisSeeder extends Seeder
                         'balita_id' => $balita->id,
                         'jadwal_mpasi_id' => $jadwalMpasi->id,
                         'created_by' => $jadwalMpasi->petugas->first()->id ?? $kaderList->random()->id,
-                        'tanggal_monitoring' => $jadwalHistori->tanggal_sesi,
+                        // Sama dengan tanggal kunjungan (sweeping: H+1), seperti yang dikirim FE.
+                        'tanggal_monitoring' => $kunjunganHistori->tgl_kunjungan,
                         'asi' => true, 'mpasi_sereal' => true, 'mpasi_kacang' => false,
                         'mpasi_susu' => true, 'mpasi_daging_unggas' => true, 'mpasi_telur' => true,
                         'mpasi_buah_sayur_vita' => true, 'mpasi_buah_sayur_lain' => true,

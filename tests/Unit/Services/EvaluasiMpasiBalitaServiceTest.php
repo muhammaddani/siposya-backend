@@ -41,6 +41,8 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
             'status' => 'aktif',
             'created_by' => 1,
         ]);
+        // Evaluasi terikat pada jadwal MPASI sesi tempat balita berkunjung.
+        $jadwalMpasi = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $jadwal->id, 'status_acc' => 'disetujui']);
 
         KunjunganBalita::create([
             'jadwal_posyandu_id' => $jadwal->id,
@@ -55,6 +57,7 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
 
         $payload = [
             'balita_id' => $balita->id,
+            'jadwal_mpasi_id' => $jadwalMpasi->id,
             'tanggal_monitoring' => Carbon::today()->format('Y-m-d'),
             'asi' => true,
         ];
@@ -87,6 +90,8 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
             'status' => 'aktif',
             'created_by' => 1,
         ]);
+        // Evaluasi terikat pada jadwal MPASI sesi tempat balita berkunjung.
+        $jadwalMpasi = JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $jadwal->id, 'status_acc' => 'disetujui']);
 
         KunjunganBalita::create([
             'jadwal_posyandu_id' => $jadwal->id,
@@ -101,6 +106,7 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
 
         $payload = [
             'balita_id' => $balita->id,
+            'jadwal_mpasi_id' => $jadwalMpasi->id,
             'tanggal_monitoring' => Carbon::today()->format('Y-m-d'),
             'asi' => true,
         ];

@@ -3,6 +3,9 @@
 namespace App\Services;
 
 use App\Models\EvaluasiMpasiBalita;
+use App\Models\JadwalMonitoringMpasi;
+use App\Models\KunjunganBalita;
+use Carbon\Carbon;
 
 class EvaluasiMpasiBalitaService
 {
@@ -38,9 +41,7 @@ class EvaluasiMpasiBalitaService
                     }
                 }
             } else {
-                $kunjungan = \App\Models\KunjunganBalita::where('balita_id', $item->balita_id)
-                    ->whereDate('tgl_kunjungan', $item->tanggal_monitoring)
-                    ->first();
+                $kunjungan = $item->kunjunganTerkait();
                 $isSweeping = $kunjungan && $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
 
                 if ($isAhliGizi) {
@@ -72,8 +73,8 @@ class EvaluasiMpasiBalitaService
      */
     public function storeEvaluasi(array $data, $user): EvaluasiMpasiBalita
     {
-        $tanggalMonitoring = $data['tanggal_monitoring'] ?? now()->toDateString();
-        $this->checkStoreAccess($data['balita_id'], $tanggalMonitoring, $user);
+        $kunjungan = $this->kunjunganUntukEvaluasiBaru($data);
+        $this->checkStoreAccess($kunjungan, $user);
 
         $data['created_by'] = $user->id;
 
@@ -102,14 +103,37 @@ class EvaluasiMpasiBalitaService
         $evaluasi->delete();
     }
 
-    private function checkStoreAccess($balitaId, $tanggalMonitoring, $user)
+    /**
+     * Evaluasi baru harus terikat pada kunjungan nyata HARI INI di sesi jadwal MPASI-nya.
+     * Tautan jadwal MPASI menentukan laporan per posyandu dan hak revisi petugas gizi, jadi tidak
+     * boleh menunjuk sesi posyandu lain; dan tanpa kunjungan, evaluasi bisa "dimundurkan"
+     * (backdate) lalu langsung terkunci sebagai riwayat.
+     */
+    private function kunjunganUntukEvaluasiBaru(array $data): KunjunganBalita
+    {
+        $tanggal = Carbon::parse($data['tanggal_monitoring']);
+        if (! $tanggal->isToday()) {
+            abort(422, 'Evaluasi MPASI baru hanya dapat dicatat pada hari kunjungan (hari ini). Evaluasi untuk tanggal lampau tidak dapat dibuat.');
+        }
+
+        $jadwalPosyanduId = JadwalMonitoringMpasi::withoutGlobalScopes()->whereKey($data['jadwal_mpasi_id'])->value('jadwal_posyandu_id');
+        $kunjungan = EvaluasiMpasiBalita::kunjunganUntuk((int) $data['balita_id'], $jadwalPosyanduId, $tanggal);
+
+        if (! $kunjungan) {
+            abort(422, 'Evaluasi MPASI harus dicatat pada kunjungan balita di sesi jadwal MPASI ini. Balita belum check-in di sesi tersebut atau belum dikunjungi (sweeping) hari ini.');
+        }
+
+        if ($kunjungan->status_pelayanan === 'mangkir') {
+            abort(422, 'Balita tercatat tidak hadir (mangkir) di sesi ini. Mulai sweeping (kunjungan rumah) terlebih dahulu sebelum mengisi evaluasi MPASI.');
+        }
+
+        return $kunjungan;
+    }
+
+    private function checkStoreAccess(KunjunganBalita $kunjungan, $user)
     {
         $role = $user->role;
-        $kunjungan = \App\Models\KunjunganBalita::where('balita_id', $balitaId)
-            ->whereDate('tgl_kunjungan', $tanggalMonitoring)
-            ->first();
-            
-        $isSweeping = $kunjungan && $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
+        $isSweeping = $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
         
         if ($isSweeping) {
             if (!in_array($role, ['kader', 'bidan', 'nakes'])) {
@@ -139,10 +163,7 @@ class EvaluasiMpasiBalitaService
                 }
             }
         } else {
-            $kunjungan = \App\Models\KunjunganBalita::where('balita_id', $evaluasi->balita_id)
-                ->whereDate('tgl_kunjungan', $evaluasi->tanggal_monitoring)
-                ->first();
-                
+            $kunjungan = $evaluasi->kunjunganTerkait();
             $isSweeping = $kunjungan && $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
             
             if (!$isAhliGizi) {

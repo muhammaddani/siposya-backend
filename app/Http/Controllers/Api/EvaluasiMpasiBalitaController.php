@@ -61,17 +61,21 @@ class EvaluasiMpasiBalitaController extends Controller
      * </ul>
      * </aside>
      *
-     * Menambahkan catatan evaluasi MPASI baru untuk balita pada rentang waktu tertentu.
-     * Evaluasi dibatasi maksimal 1 kali per kuartal umur balita.
+     * Menambahkan catatan evaluasi MPASI baru untuk balita. Evaluasi harus dicatat HARI INI pada
+     * kunjungan balita (check-in atau sweeping, bukan mangkir) di sesi jadwal MPASI yang dikirim.
+     * Evaluasi dibatasi maksimal 1 kali per triwulan kalender.
      *
      * @response 201 { "success": true, "message": "Evaluasi MPASI berhasil disimpan.", "data": {} }
      * @response 422 { "success": false, "message": "Data gagal disimpan: Balita sudah memiliki catatan evaluasi MPASI pada triwulan ini." }
+     * @response 422 { "success": false, "message": "Evaluasi MPASI harus dicatat pada kunjungan balita di sesi jadwal MPASI ini. Balita belum check-in di sesi tersebut atau belum dikunjungi (sweeping) hari ini." }
      */
     public function store(StoreEvaluasiMpasiRequest $request): JsonResponse
     {
         $validated = $request->validated();
         $balita = Balita::findOrFail($validated['balita_id']);
         $this->checkPosyanduAccess($balita->posyandu_id);
+        // Evaluasi milik posyandu sesi jadwal MPASI-nya; pencatat juga harus berhak di sana.
+        $this->checkPosyanduAccess((new EvaluasiMpasiBalita($validated))->posyanduPemilikId());
 
         $data = $validated;
         $data['balita_id'] = $balita->id;
@@ -114,11 +118,6 @@ class EvaluasiMpasiBalitaController extends Controller
         }
         
         $data = $request->validated();
-
-        if (isset($data['balita_id'])) {
-            $balita = Balita::findOrFail($data['balita_id']);
-            $data['balita_id'] = $balita->id;
-        }
 
         $evaluasi = $this->evaluasiService->updateEvaluasi($evaluasi, $data, auth()->user());
 
