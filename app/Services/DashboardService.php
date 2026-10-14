@@ -60,7 +60,10 @@ class DashboardService
      *  1. pernah datang bulan itu (kunjungan kategori ini, bukan mangkir) -> posyandu kunjungan
      *     TERAKHIR (pindah posyandu biasanya terjadi saat kunjungan; bila datang ke dua posyandu,
      *     posyandu terakhir yang menjadi tempatnya);
-     *  2. tidak datang -> posyandu tempat ia terdaftar pada AKHIR BULAN (riwayat keanggotaan).
+     *  2. tidak datang -> posyandu tempat ia terdaftar pada AKHIR BULAN (riwayat keanggotaan),
+     *     asalkan sudah TERDAFTAR DI SISTEM (created_at) pada tanggal sesi posyandu tersebut.
+     *     Pendaftar baru setelah sesi belum menjadi sasaran sesi itu (masuk S bulan berikutnya);
+     *     pindahan yang sudah lama terdaftar tetap dihitung sekali di posyandu tujuan.
      * Syarat sasaran (umur, hamil, nifas, belum dihapus) tetap dinilai pada tanggal sesi posyandu
      * tersebut, atau akhir bulan bila posyandu itu tidak punya sesi.
      *
@@ -77,25 +80,34 @@ class DashboardService
 
         // sasaran_id => posyandu_id; kunjungan terakhir menimpa keanggotaan akhir bulan.
         $posyanduSasaran = $this->anggotaPadaTanggal($modelClass, $akhirBulan);
-        foreach ($this->posyanduKunjunganTerakhir($kategori, $bulan, $tahun) as $sasaranId => $posyanduId) {
+        $datang = $this->posyanduKunjunganTerakhir($kategori, $bulan, $tahun);
+        foreach ($datang as $sasaranId => $posyanduId) {
             $posyanduSasaran[$sasaranId] = $posyanduId;
         }
 
-        // Kelompokkan per tanggal acuan agar syarat dinilai dalam satu query.
-        $perTanggal = [];
+        // Kelompokkan per tanggal acuan dan per datang/tidak, agar syarat dinilai dalam satu query.
+        $kelompok = [];
         foreach ($posyanduSasaran as $sasaranId => $posyanduId) {
-            $perTanggal[$acuan[$posyanduId] ?? $akhirBulan][] = $sasaranId;
+            $kelompok[$acuan[$posyanduId] ?? $akhirBulan][isset($datang[$sasaranId]) ? 'datang' : 'tidak'][] = $sasaranId;
         }
-        if ($perTanggal === []) {
+        if ($kelompok === []) {
             return [];
         }
 
         $tabel = (new $modelClass)->getTable();
         $memenuhi = $modelClass::withTrashed()
             ->withoutGlobalScope('posyandu_tenant')
-            ->where(function ($w) use ($perTanggal, $syarat, $tabel) {
-                foreach ($perTanggal as $tanggal => $ids) {
-                    $w->orWhere(fn ($q) => $syarat($q->whereIn("{$tabel}.id", $ids), $tanggal));
+            ->where(function ($w) use ($kelompok, $syarat, $tabel) {
+                foreach ($kelompok as $tanggal => $perStatus) {
+                    if (! empty($perStatus['datang'])) {
+                        $w->orWhere(fn ($q) => $syarat($q->whereIn("{$tabel}.id", $perStatus['datang']), $tanggal));
+                    }
+                    if (! empty($perStatus['tidak'])) {
+                        $w->orWhere(fn ($q) => $syarat(
+                            $q->whereIn("{$tabel}.id", $perStatus['tidak'])->whereDate("{$tabel}.created_at", '<=', $tanggal),
+                            $tanggal
+                        ));
+                    }
                 }
             })
             ->pluck("{$tabel}.id");

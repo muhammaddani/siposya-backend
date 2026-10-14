@@ -135,12 +135,27 @@ class DashboardSasaranTest extends TestCase
 
     // ---- Aturan S (keputusan pengguna): tiap sasaran TEPAT SEKALI per bulan. ----
 
-    public function test_sasaran_yang_didaftarkan_setelah_sesi_tetap_dihitung_karena_terdaftar_akhir_bulan()
+    public function test_pendaftar_baru_setelah_sesi_belum_dihitung_bulan_itu()
     {
-        $this->balita('2025-01-01');                              // terdaftar Januari
-        $this->balita('2025-01-01', null, '2026-08-25 09:00:00');  // didaftarkan 25 Agu, setelah sesi 10 Agu
+        $this->balita('2025-01-01');                                              // terdaftar Januari -> S
+        $this->balita('2025-01-01', null, '2026-08-10 13:00:00');                  // didaftarkan di hari sesi -> S
+        $this->balita('2025-01-01', null, '2026-08-25 09:00:00');                  // didaftarkan 25 Agu, setelah sesi 10 Agu -> bukan
+        $this->balita('2025-01-01', $this->posyanduTanpaSesi, '2026-08-25 09:00:00'); // posyandu tanpa sesi: acuan akhir bulan -> S
 
         $this->assertSame(2, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
+        $this->assertSame(1, $this->kinerja($this->posyanduTanpaSesi->id)['balita']['sasaran_s']);
+    }
+
+    public function test_pendaftar_baru_setelah_sesi_tetap_dihitung_bila_datang()
+    {
+        // Didaftarkan setelah sesi tetapi dilayani bulan itu (mis. kunjungan rumah): ia hadir -> S.
+        $anak = $this->balita('2025-01-01', null, '2026-08-25 09:00:00');
+        KunjunganBalita::create([
+            'balita_id' => $anak->id, 'jadwal_posyandu_id' => $this->sesiA()->id, 'tgl_kunjungan' => '2026-08-26',
+            'status_pelayanan' => 'selesai', 'jenis_kunjungan' => 'kunjungan_rumah',
+        ]);
+
+        $this->assertSame(1, $this->kinerja($this->posyandu->id)['balita']['sasaran_s']);
     }
 
     public function test_datang_tanpa_pindah_dihitung_di_posyandu_tempat_dilayani()
@@ -168,6 +183,7 @@ class DashboardSasaranTest extends TestCase
     {
         // Sesi B 5 Agu, sesi A 10 Agu, pindah A -> B tanggal 8 Agu tanpa datang ke mana pun.
         // Per tanggal sesi, anak ini hilang dari keduanya; kini dihitung sekali di posyandu akhir bulan (B).
+        // Ia pindah setelah sesi B, tetapi sudah lama terdaftar di sistem, jadi tetap sasaran (bukan pendaftar baru).
         [$posyanduB] = $this->posyanduLain('2026-08-05');
         $this->pindahPada($this->balita('2025-01-01'), $posyanduB, '2026-08-08');
 
