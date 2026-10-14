@@ -314,4 +314,57 @@ class UserControllerTest extends TestCase
         $this->assertStringContainsString('tidak dapat menghapus akun Anda sendiri', $response->json('message'));
         $this->assertDatabaseHas('users', ['id' => $admin->id, 'deleted_at' => null]);
     }
+
+    private function payloadUpdate(User $user, array $extra = []): array
+    {
+        return array_merge([
+            'username' => $user->username,
+            'nama_lengkap' => $user->nama_lengkap,
+            'role' => $user->role,
+            'jenis_kelamin' => $user->jenis_kelamin,
+        ], $extra);
+    }
+
+    public function test_reset_password_oleh_admin_mencabut_semua_token_dan_tercatat()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = User::factory()->create(['role' => 'koordinator_gizi']);
+        $target->createToken('hp');
+        $target->createToken('laptop');
+
+        $this->actingAs($admin, 'sanctum')
+             ->putJson('/api/v1/master/user/' . $target->id, $this->payloadUpdate($target, ['password' => 'passwordbaru1']))
+             ->assertStatus(200);
+
+        $this->assertSame(0, $target->tokens()->count());
+        $log = \Spatie\Activitylog\Models\Activity::where('description', 'password_reset_by_admin')->first();
+        $this->assertNotNull($log);
+        $this->assertSame($target->id, (int) $log->subject_id);
+        $this->assertStringNotContainsString('passwordbaru1', json_encode($log->properties));
+    }
+
+    public function test_update_tanpa_password_tidak_mencabut_token()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $target = User::factory()->create(['role' => 'koordinator_gizi']);
+        $target->createToken('hp');
+
+        $this->actingAs($admin, 'sanctum')
+             ->putJson('/api/v1/master/user/' . $target->id, $this->payloadUpdate($target, ['nama_lengkap' => 'Nama Baru']))
+             ->assertStatus(200);
+
+        $this->assertSame(1, $target->tokens()->count());
+    }
+
+    public function test_admin_tidak_bisa_mengubah_role_akunnya_sendiri()
+    {
+        // Mencegah sistem kehilangan admin terakhir.
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin, 'sanctum')
+             ->putJson('/api/v1/master/user/' . $admin->id, $this->payloadUpdate($admin, ['role' => 'kepala_puskesmas']))
+             ->assertStatus(422);
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id, 'role' => 'admin']);
+    }
 }

@@ -182,7 +182,11 @@ class UserController extends Controller
             unset($validatedData['password']);
         }
 
-        $user = $this->userService->updateUser($user, $validatedData, $posyanduIds, $hasPosyanduIdsKey);
+        try {
+            $user = $this->userService->updateUser($user, $validatedData, $posyanduIds, $hasPosyanduIdsKey);
+        } catch (\Exception $e) {
+            return $this->errorResponse($e);
+        }
 
         return response()->json([
             'success' => true,

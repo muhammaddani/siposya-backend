@@ -81,10 +81,27 @@ class UserService
 
     public function updateUser(User $user, array $data, ?array $posyanduIds, bool $hasPosyanduIdsKey): User
     {
+        // Admin tidak boleh mengubah role akunnya sendiri: mencegah sistem kehilangan admin terakhir.
+        if ($user->id === auth()->id() && isset($data['role']) && $data['role'] !== $user->role) {
+            throw new \Exception('Anda tidak dapat mengubah role akun Anda sendiri.', 422);
+        }
+
         DB::transaction(function () use ($user, $data, $posyanduIds, $hasPosyanduIdsKey) {
             $oldPosyandus = $user->posyandus->pluck('nama_posyandu')->join(', ') ?: 'Tidak ada';
 
             $user->update($data);
+
+            // Reset password oleh admin: semua sesi lama user harus berakhir, dan tercatat di audit log
+            // (kolom password sengaja tidak di-log oleh LogsActivity).
+            if (! empty($data['password'])) {
+                $jumlahToken = $user->tokens()->delete();
+
+                activity('auth')
+                    ->performedOn($user)
+                    ->causedBy(auth()->user())
+                    ->withProperties(['sesi_dicabut' => $jumlahToken])
+                    ->log('password_reset_by_admin');
+            }
 
             $currentRole = $data['role'] ?? $user->role;
 
