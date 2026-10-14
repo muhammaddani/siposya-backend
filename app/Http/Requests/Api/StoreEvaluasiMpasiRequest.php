@@ -18,7 +18,7 @@ class StoreEvaluasiMpasiRequest extends BaseApiRequest
     public function rules(): array
     {
         return [
-            'balita_id' => ['required', 'string', 'exists:balitas,id'],
+            'balita_id' => ['required', 'integer', 'exists:balitas,id'],
             'jadwal_mpasi_id' => [
                 'required',
                 Rule::exists('jadwal_monitoring_mpasis', 'id')->where(function ($query) {

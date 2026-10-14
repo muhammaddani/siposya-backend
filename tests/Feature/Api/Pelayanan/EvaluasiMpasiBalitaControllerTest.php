@@ -83,7 +83,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         ]);
         
         $this->payloadStore = [
-            'balita_id' => (string) $this->balita->id,
+            'balita_id' => $this->balita->id, // FE mengirim integer (primary key di-cast int)
             'jadwal_mpasi_id' => $this->jadwalMpasi->id,
             'tanggal_monitoring' => Carbon::today()->format('Y-m-d'),
             'asi' => true,
@@ -333,7 +333,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'tgl_lahir' => Carbon::now()->subMonths(3)->format('Y-m-d'),
         ]);
 
-        $payloadKecil = array_merge($this->payloadStore, ['balita_id' => (string) $balitaKecil->id]);
+        $payloadKecil = array_merge($this->payloadStore, ['balita_id' => $balitaKecil->id]);
 
         $responseKecil = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $payloadKecil);
         $responseKecil->assertStatus(422)
@@ -345,7 +345,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'tgl_lahir' => Carbon::now()->subMonths(24)->format('Y-m-d'),
         ]);
 
-        $payloadBesar = array_merge($this->payloadStore, ['balita_id' => (string) $balitaBesar->id]);
+        $payloadBesar = array_merge($this->payloadStore, ['balita_id' => $balitaBesar->id]);
 
         $responseBesar = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $payloadBesar);
         $responseBesar->assertStatus(422)
