@@ -32,8 +32,8 @@ class Kehamilan extends Model
     ];
 
     protected $casts = [
-        'hpht' => 'date',
-        'tanggal_selesai' => 'date',
+        'hpht' => 'date:Y-m-d',
+        'tanggal_selesai' => 'date:Y-m-d',
         'berat_badan_sebelum_hamil' => 'decimal:2',
         'lila_baseline' => 'decimal:2',
     ];

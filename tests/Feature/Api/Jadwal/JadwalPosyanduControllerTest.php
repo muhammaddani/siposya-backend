@@ -195,7 +195,7 @@ class JadwalPosyanduControllerTest extends TestCase
                          ->putJson('/api/v1/jadwal-posyandu/' . $jadwal->id, $payload);
 
         $response->assertStatus(200)
-                 ->assertJsonPath('data.tanggal_sesi', now()->addDays(10)->startOfDay()->toJSON()); // Date formatting might differ slightly in JSON output depending on casts, checking 200 is mostly enough
+                 ->assertJsonPath('data.tanggal_sesi', now()->addDays(10)->format('Y-m-d')); // Tanggal kalender lokal, bukan ISO UTC (FE membandingkan dengan YYYY-MM-DD)
 
         $this->assertDatabaseHas('jadwal_posyandus', [
             'id' => $jadwal->id,

@@ -25,7 +25,7 @@ class KunjunganNifas extends Model
     }
 
     protected $casts = [
-        'tanggal_kunjungan' => 'date',
+        'tanggal_kunjungan' => 'date:Y-m-d',
         'berat_badan' => 'decimal:2',
         'lila' => 'decimal:2',
         'pemberian_vit_a' => 'boolean',

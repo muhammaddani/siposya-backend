@@ -25,7 +25,7 @@ class IbuHamil extends Model
     }
 
     protected $casts = [
-        'tanggal_lahir' => 'date',
+        'tanggal_lahir' => 'date:Y-m-d',
         'tinggi_badan' => 'decimal:2',
     ];
 

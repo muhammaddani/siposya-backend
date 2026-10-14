@@ -22,7 +22,7 @@ class JadwalPosyandu extends Model
     protected $guarded = ['id'];
 
     protected $casts = [
-        'tanggal_sesi' => 'date',
+        'tanggal_sesi' => 'date:Y-m-d',
         'waktu_buka' => 'datetime',
         'waktu_tutup' => 'datetime',
     ];

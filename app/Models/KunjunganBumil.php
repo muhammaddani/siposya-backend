@@ -33,7 +33,7 @@ class KunjunganBumil extends Model
     ];
 
     protected $casts = [
-        'tanggal_anc' => 'date',
+        'tanggal_anc' => 'date:Y-m-d',
         'mt_bumil_kek' => 'boolean',
         'mengikuti_kelas_ibu_hamil' => 'boolean',
         'rujuk' => 'boolean',

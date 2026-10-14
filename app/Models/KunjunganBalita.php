@@ -34,7 +34,7 @@ class KunjunganBalita extends Model
     ];
 
     protected $casts = [
-        'tgl_kunjungan' => 'date',
+        'tgl_kunjungan' => 'date:Y-m-d',
 
         'vit_a' => 'boolean',
         'imunisasi' => 'boolean',
