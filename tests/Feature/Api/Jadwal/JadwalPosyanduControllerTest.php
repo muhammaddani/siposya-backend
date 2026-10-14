@@ -513,4 +513,19 @@ class JadwalPosyanduControllerTest extends TestCase
             $this->assertStringNotContainsString($rahasia, $json);
         }
     }
+
+    public function test_tanggal_jadwal_yang_dihapus_bisa_dijadwalkan_ulang()
+    {
+        // Keduanya dibuat lewat endpoint yang sama agar format simpan tanggal identik
+        // (di SQLite, '2026-10-26' dan '2026-10-26 00:00:00' dianggap berbeda; di PostgreSQL sama).
+        $payload = [
+            'posyandu_id' => $this->posyandu->id,
+            'tanggal_sesi' => now()->addDays(12)->format('Y-m-d'),
+            'petugas' => [$this->bidan->id],
+        ];
+        $id = $this->actingAs($this->koorImunisasi, 'sanctum')->postJson('/api/v1/jadwal-posyandu', $payload)->assertStatus(201)->json('data.id');
+        JadwalPosyandu::findOrFail($id)->delete(); // soft delete
+
+        $this->actingAs($this->koorImunisasi, 'sanctum')->postJson('/api/v1/jadwal-posyandu', $payload)->assertStatus(201);
+    }
 }

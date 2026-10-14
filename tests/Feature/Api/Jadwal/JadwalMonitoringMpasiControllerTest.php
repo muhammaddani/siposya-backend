@@ -342,4 +342,17 @@ class JadwalMonitoringMpasiControllerTest extends TestCase
         $response->assertStatus(422);
         $this->assertStringContainsString('jadwal MPASI', $response->json('message'));
     }
+
+    public function test_satu_jadwal_posyandu_hanya_boleh_punya_satu_jadwal_mpasi()
+    {
+        JadwalMonitoringMpasi::create(['jadwal_posyandu_id' => $this->jadwalPosyandu->id, 'status_acc' => 'menunggu']);
+
+        $response = $this->actingAs($this->koorGizi, 'sanctum')->postJson('/api/v1/jadwal-mpasi', [
+            'jadwal_posyandu_id' => $this->jadwalPosyandu->id,
+            'petugas' => [$this->petugasGizi->id],
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertSame(1, JadwalMonitoringMpasi::where('jadwal_posyandu_id', $this->jadwalPosyandu->id)->count());
+    }
 }
