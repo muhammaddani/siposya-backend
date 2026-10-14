@@ -343,10 +343,10 @@ class KunjunganNifasController extends Controller
         $kunjungan = KunjunganNifas::with('kehamilan.ibu')->findOrFail($id);
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
-        if ($kunjungan->status_pelayanan !== 'antri_meja_2') {
+        if ($alasan = $kunjungan->alasanTidakBisaDibatalkan()) {
             return response()->json([
                 'success' => false,
-                'message' => 'Tidak dapat membatalkan kunjungan karena pelayanan sudah berjalan di Langkah 3, 4, atau 5.',
+                'message' => $alasan,
             ], 422);
         }
 

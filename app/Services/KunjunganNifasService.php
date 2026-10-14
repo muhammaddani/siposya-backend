@@ -17,6 +17,9 @@ class KunjunganNifasService
      */
     private function checkRoleAccess($kunjungan, $user, int $meja): bool
     {
+        // Semua langkah (ukur, catat, tindakan, edukasi) lewat sini.
+        $kunjungan->pastikanBukanMangkir();
+
         $userRole = $user->role;
         $isPastVisit = ! \Carbon\Carbon::parse($kunjungan->jadwalPosyandu->tanggal_sesi)->isToday();
         $isSweeping = $kunjungan->jenis_kunjungan === 'kunjungan_rumah';

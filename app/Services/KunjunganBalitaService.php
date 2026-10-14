@@ -29,6 +29,9 @@ class KunjunganBalitaService
 
     private function checkRoleAccess($kunjungan, $user, int $meja): bool
     {
+        // Semua langkah (ukur, catat, tindakan, edukasi) lewat sini.
+        $kunjungan->pastikanBukanMangkir();
+
         $userRole = $user->role;
         $tanggalSesi = $kunjungan->jadwalPosyandu ? $kunjungan->jadwalPosyandu->tanggal_sesi : $kunjungan->tgl_kunjungan;
         $isPastVisit = ! \Carbon\Carbon::parse($tanggalSesi)->isToday();

@@ -46,7 +46,13 @@ class JadwalPosyanduService
     {
         $query = JadwalPosyandu::with('posyandu')
             ->where(function ($q) {
-                $q->whereIn('status', ['terjadwal', 'aktif'])
+                // Sesi aktif selalu tampil (termasuk yang lupa ditutup, agar bisa ditutup);
+                // jadwal terjadwal hanya yang belum lewat (yang kedaluwarsa tidak bisa dibuka lagi).
+                $q->where('status', 'aktif')
+                  ->orWhere(function ($q2) {
+                      $q2->where('status', 'terjadwal')
+                         ->whereDate('tanggal_sesi', '>=', Carbon::today()->toDateString());
+                  })
                   ->orWhere(function ($q2) {
                       $q2->where('status', 'selesai')
                          ->whereDate('tanggal_sesi', Carbon::today());
@@ -69,9 +75,21 @@ class JadwalPosyanduService
 
     public function checkBatasTahun(Carbon $tanggal)
     {
+        // Sesi hanya bisa dibuka pada tanggalnya (startSesi), jadi jadwal lampau tidak akan pernah
+        // berjalan dan hanya mengunci kuota satu jadwal per bulan.
+        if ($tanggal->copy()->startOfDay()->lt(Carbon::today())) {
+            throw new \Exception('Tanggal sesi tidak boleh di masa lampau.', 422);
+        }
+
         if ($tanggal->year > now()->year + 1) {
             throw new \Exception('Jadwal tidak dapat dibuat terlalu jauh. Batas maksimal adalah tahun depan ('.(now()->year + 1).').');
         }
+    }
+
+    /** Jadwal disetujui yang tanggalnya lewat tanpa pernah dibuka. */
+    private function isKedaluwarsa(JadwalPosyandu $jadwal): bool
+    {
+        return $jadwal->status === 'terjadwal' && Carbon::parse($jadwal->tanggal_sesi)->lt(Carbon::today());
     }
 
     public function checkJadwalBulanan(int $posyanduId, Carbon $tanggal, $ignoreId = null)
@@ -173,13 +191,16 @@ class JadwalPosyanduService
             JadwalMonitoringMpasi::pastikanBulanMonitoring($tanggal, 'Jadwal ini sudah memiliki jadwal MPASI. Hapus jadwal MPASI terlebih dahulu atau pilih tanggal lain.');
         }
 
+        $posyanduBerubah = (int) $jadwal->posyandu_id !== (int) $posyanduId;
+
         $jadwal->update([
             'posyandu_id' => $posyanduId,
             'tanggal_sesi' => $tanggal,
             'status_acc' => $status_acc,
         ]);
 
-        if ($tanggalBerubah) {
+        // Persetujuan MPASI terikat pada posyandu & tanggal induk; ulangi bila salah satunya berubah.
+        if ($tanggalBerubah || $posyanduBerubah) {
             JadwalMonitoringMpasi::where('jadwal_posyandu_id', $jadwal->id)->update([
                 'status_acc' => 'menunggu',
                 'alasan_penolakan' => null,
@@ -197,7 +218,9 @@ class JadwalPosyanduService
             throw new \Exception('Tidak dapat menghapus jadwal yang sudah aktif atau selesai.');
         }
 
-        if ($jadwal->status_acc === 'disetujui') {
+        // Jadwal disetujui yang kedaluwarsa (tidak pernah dibuka) boleh dihapus agar tidak
+        // mengunci kuota satu jadwal per bulan.
+        if ($jadwal->status_acc === 'disetujui' && ! $this->isKedaluwarsa($jadwal)) {
             throw new \Exception('Tidak dapat menghapus jadwal yang telah disetujui oleh Kepala Puskesmas.');
         }
 
@@ -220,6 +243,10 @@ class JadwalPosyanduService
         }
 
         if ($statusAcc === 'disetujui') {
+            if ($this->isKedaluwarsa($jadwal)) {
+                throw new \Exception('Tanggal jadwal sudah lewat. Ubah tanggalnya atau hapus jadwal ini.', 422);
+            }
+
             if ($jadwal->petugas()->count() === 0) {
                 throw new \Exception('Jadwal belum memiliki Petugas (Nakes) yang ditugaskan. Jadwal tidak dapat disetujui.');
             }
@@ -578,40 +605,27 @@ class JadwalPosyanduService
 
     private function restoreMangkir($session)
     {
-        KunjunganBalita::where('jadwal_posyandu_id', $session->id)
-            ->where(function ($q) {
-                $q->where('status_pelayanan', 'mangkir')
-                    ->orWhere(function ($q2) {
-                        $q2->where('jenis_kunjungan', 'kunjungan_rumah')
-                            ->where('status_pelayanan', '!=', 'selesai');
-                    });
-            })
-            ->whereNull('kader_pendaftaran_id')
-            ->forceDelete();
-
-        KunjunganBumil::where('jadwal_posyandu_id', $session->id)
-            ->where(function ($q) {
-                $q->where('status_pelayanan', 'mangkir')
-                    ->orWhere(function ($q2) {
-                        $q2->where('jenis_kunjungan', 'kunjungan_rumah')
-                            ->where('status_pelayanan', '!=', 'selesai');
-                    });
-            })
-            ->whereNull('kader_pendaftaran_id')
-            ->forceDelete();
-
-        KunjunganNifas::where('jadwal_posyandu_id', $session->id)
-            ->where(function ($q) {
-                $q->where('status_pelayanan', 'mangkir')
-                    ->orWhere(function ($q2) {
-                        $q2->where('jenis_kunjungan', 'kunjungan_rumah')
-                            ->where('status_pelayanan', '!=', 'selesai');
-                    });
-            })
-            ->whereNull('kader_pendaftaran_id')
-            ->forceDelete();
-
         $models = [KunjunganBalita::class, KunjunganBumil::class, KunjunganNifas::class];
+
+        // Placeholder buatan sistem (mangkir / sweeping yang belum diisi apa pun) dihapus; akan
+        // dibuat ulang saat sesi ditutup lagi. Sweeping yang SUDAH berisi data pelayanan
+        // (diukur/dicatat/ditindak/diedukasi) dipertahankan: sebelumnya ikut terhapus permanen.
+        foreach ($models as $model) {
+            $model::where('jadwal_posyandu_id', $session->id)
+                ->where(function ($q) {
+                    $q->where('status_pelayanan', 'mangkir')
+                        ->orWhere(function ($q2) {
+                            $q2->where('jenis_kunjungan', 'kunjungan_rumah')
+                                ->where('status_pelayanan', '!=', 'selesai');
+                        });
+                })
+                ->whereNull('kader_pendaftaran_id')
+                ->whereNull('kader_pengukur_id')
+                ->whereNull('kader_pencatat_id')
+                ->whereNull('nakes_tindakan_id')
+                ->whereNull('kader_penyuluh_id')
+                ->forceDelete();
+        }
 
         foreach ($models as $model) {
             $partialKunjungans = $model::where('jadwal_posyandu_id', $session->id)

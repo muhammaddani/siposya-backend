@@ -44,6 +44,42 @@ trait KunjunganMilikPosyandu
         });
     }
 
+    /**
+     * Record mangkir (catatan ketidakhadiran) tidak boleh diisi langsung. Sweeping harus dimulai
+     * dulu agar menjadi kunjungan rumah; data pada record mangkir tidak pernah terekspor.
+     *
+     * @throws \Exception 422
+     */
+    public function pastikanBukanMangkir(): void
+    {
+        if ($this->status_pelayanan === 'mangkir') {
+            throw new \Exception('Sasaran ini tercatat tidak hadir (mangkir). Mulai sweeping (kunjungan rumah) terlebih dahulu sebelum mengisi data pelayanan.', 422);
+        }
+    }
+
+    /**
+     * Alasan kunjungan tidak boleh dibatalkan (dihapus), atau null bila boleh. Pembatalan hanya
+     * untuk salah daftar: check-in di sesi posyandu HARI INI yang belum masuk Langkah 2.
+     * Kunjungan rumah (sweeping) dan catatan ketidakhadiran adalah bukti layanan, bukan salah daftar.
+     */
+    public function alasanTidakBisaDibatalkan(): ?string
+    {
+        if ($this->status_pelayanan !== 'antri_meja_2') {
+            return 'Tidak dapat membatalkan kunjungan karena pelayanan sudah berjalan di Langkah 3, 4, atau 5.';
+        }
+
+        if ($this->jenis_kunjungan !== 'posyandu') {
+            return 'Hanya pendaftaran (check-in) di sesi posyandu yang dapat dibatalkan. Kunjungan rumah (sweeping) tidak dapat dihapus.';
+        }
+
+        $tanggalSesi = JadwalPosyandu::withoutGlobalScopes()->whereKey($this->jadwal_posyandu_id)->value('tanggal_sesi');
+        if (! $tanggalSesi || ! \Carbon\Carbon::parse($tanggalSesi)->isToday()) {
+            return 'Pendaftaran dari sesi yang sudah lewat tidak dapat dibatalkan.';
+        }
+
+        return null;
+    }
+
     /** Posyandu pemilik kunjungan; jatuh ke posyandu sasaran bila kunjungan tidak terikat sesi. */
     public function posyanduPemilikId(): ?int
     {
