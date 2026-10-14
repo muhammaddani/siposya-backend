@@ -151,7 +151,8 @@ class BalitaKlinisSeeder extends Seeder
             ]);
 
             // MPASI Evaluasi
-            if (in_array($bulanSesi, [3, 6, 9, 12]) && $umurBulanSaatIni >= 6 && $umurBulanSaatIni <= 23) {
+            // Evaluasi hanya di sesi yang punya jadwal MPASI (sekali per triwulan).
+            if ($umurBulanSaatIni >= 6 && $umurBulanSaatIni <= 23) {
                 // Ambil jadwal MPASI yang terkait dengan jadwal_posyandu_id ini
                 $jadwalMpasi = \App\Models\JadwalMonitoringMpasi::with('petugas')->where('jadwal_posyandu_id', $jadwalHistori->id)->first();
                 if ($jadwalMpasi) {

@@ -49,6 +49,11 @@ class JadwalPosyanduSeeder extends Seeder
                 return $d;
             };
 
+            // Monitoring MPASI boleh di bulan mana pun dalam triwulan; data dummy memvariasikan
+            // bulannya per posyandu (bulan ke-1, ke-2, atau ke-3 triwulan).
+            $bulanMpasiKe = $posyanduIndex % 3;
+            $bulanMpasi = fn (int $bulan) => ($bulan - 1) % 3 === $bulanMpasiKe;
+
             $posyanduIndex++;
 
             // 1. Jadwal Histori 60 bulan (5 tahun) ke belakang
@@ -73,8 +78,8 @@ class JadwalPosyanduSeeder extends Seeder
                 $randomNakes = $nakesList->random();
                 $jadwalLama->petugas()->attach([$randomNakes->id]);
 
-                // Cek Bulan untuk Jadwal MPASI (Maret, Juni, September, Desember)
-                if (in_array($bulanSesi, [3, 6, 9, 12])) {
+                // Satu jadwal MPASI per triwulan, di bulan pilihan posyandu ini.
+                if ($bulanMpasi($bulanSesi)) {
                     $jadwalMpasiBulanIni = JadwalMonitoringMpasi::create([
                         'jadwal_posyandu_id' => $jadwalLama->id,
                         'status_acc' => 'disetujui',
@@ -143,7 +148,7 @@ class JadwalPosyanduSeeder extends Seeder
             
             // Cek MPASI bulan ini
             $bulanIni = (int) $tglSesiThisMonth->format('n');
-            if (in_array($bulanIni, [3, 6, 9, 12])) {
+            if ($bulanMpasi($bulanIni)) {
                  $jadwalMpasi = JadwalMonitoringMpasi::create([
                     'jadwal_posyandu_id' => $jadwalHariIni->id,
                     'status_acc' => 'disetujui',

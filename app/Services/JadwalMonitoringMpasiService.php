@@ -51,21 +51,13 @@ class JadwalMonitoringMpasiService
             throw new \Exception('Tidak dapat membuat jadwal MPASI pada jadwal Posyandu yang tanggalnya sudah lewat.', 422);
         }
 
-        JadwalMonitoringMpasi::pastikanBulanMonitoring($jadwalPosyandu->tanggal_sesi, 'Jadwal Posyandu yang dipilih bukan bulan monitoring.');
-
         $tanggal = $jadwalPosyandu->tanggal_sesi;
 
         $parsedTanggal = Carbon::parse($tanggal);
-        $startOfQuarter = $parsedTanggal->copy()->startOfQuarter()->format('Y-m-d');
-        $endOfQuarter = $parsedTanggal->copy()->endOfQuarter()->format('Y-m-d');
         $quarter = $parsedTanggal->quarter;
         $year = $parsedTanggal->year;
 
-        $existingTriwulan = JadwalMonitoringMpasi::whereHas('jadwalPosyandu', function ($q) use ($jadwalPosyandu, $startOfQuarter, $endOfQuarter) {
-            $q->where('posyandu_id', $jadwalPosyandu->posyandu_id)
-                ->whereBetween('tanggal_sesi', [$startOfQuarter, $endOfQuarter])
-                ->where('jadwal_posyandus.id', '!=', $jadwalPosyandu->id);
-        })->first();
+        $existingTriwulan = JadwalMonitoringMpasi::diTriwulanYangSama($jadwalPosyandu->posyandu_id, $tanggal, $jadwalPosyandu->id)->first();
 
         if ($existingTriwulan) {
             $status = $existingTriwulan->status_acc;
@@ -162,20 +154,13 @@ class JadwalMonitoringMpasiService
                 throw new \Exception('Tidak dapat menyetujui Jadwal MPASI karena Jadwal Induk Posyandu ditolak.', 422);
             }
 
-            // Tanggal jadwal induk bisa berubah setelah jadwal MPASI dibuat.
-            JadwalMonitoringMpasi::pastikanBulanMonitoring($jadwal->jadwalPosyandu->tanggal_sesi, 'Tanggal Jadwal Induk Posyandu bukan bulan monitoring.');
-
             $tanggal = Carbon::parse($jadwal->jadwalPosyandu->tanggal_sesi);
-            $startOfQuarter = $tanggal->copy()->startOfQuarter()->format('Y-m-d');
-            $endOfQuarter = $tanggal->copy()->endOfQuarter()->format('Y-m-d');
             $quarter = $tanggal->quarter;
             $year = $tanggal->year;
 
-            $existingApproved = JadwalMonitoringMpasi::whereHas('jadwalPosyandu', function ($q) use ($jadwal, $startOfQuarter, $endOfQuarter) {
-                $q->where('posyandu_id', $jadwal->jadwalPosyandu->posyandu_id)
-                    ->whereBetween('tanggal_sesi', [$startOfQuarter, $endOfQuarter])
-                    ->where('jadwal_posyandus.id', '!=', $jadwal->jadwal_posyandu_id);
-            })->where('status_acc', 'disetujui')->where('id', '!=', $jadwal->id)->first();
+            // Tanggal/posyandu induk bisa berubah setelah jadwal MPASI dibuat.
+            $existingApproved = JadwalMonitoringMpasi::diTriwulanYangSama($jadwal->jadwalPosyandu->posyandu_id, $tanggal, $jadwal->jadwal_posyandu_id)
+                ->where('status_acc', 'disetujui')->whereKeyNot($jadwal->id)->first();
 
             if ($existingApproved) {
                 throw new \Exception("Sudah ada jadwal MPASI lain yang DISETUJUI untuk Posyandu ini di Triwulan $quarter Tahun $year. Anda tidak dapat menyetujui jadwal ganda.", 422);

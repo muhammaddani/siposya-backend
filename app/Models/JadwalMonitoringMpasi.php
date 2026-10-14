@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Traits\PosyanduTenantScope;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -21,22 +22,20 @@ class JadwalMonitoringMpasi extends Model
     protected $guarded = ['id'];
 
     /**
-     * Monitoring MPASI di lapangan hanya dilaksanakan pada bulan terakhir tiap triwulan
-     * kalender (Maret, Juni, September, Desember).
+     * Jadwal MPASI milik posyandu yang sama pada triwulan kalender tanggal tersebut. Monitoring
+     * boleh di bulan mana pun, tetapi satu posyandu hanya punya satu jadwal MPASI per triwulan.
+     * Tanpa filter tenant: ini aturan integritas, bukan hak baca.
      */
-    public const BULAN_MONITORING = [3, 6, 9, 12];
-
-    public static function isBulanMonitoring($tanggal): bool
+    public static function diTriwulanYangSama(int $posyanduId, $tanggal, ?int $kecualiJadwalPosyanduId = null): Builder
     {
-        return in_array(Carbon::parse($tanggal)->month, self::BULAN_MONITORING, true);
-    }
+        $tanggal = Carbon::parse($tanggal);
 
-    /** @throws \Exception 422 jika tanggal di luar bulan monitoring. */
-    public static function pastikanBulanMonitoring($tanggal, string $konteks): void
-    {
-        if (! self::isBulanMonitoring($tanggal)) {
-            throw new \Exception($konteks.' Jadwal MPASI hanya dapat dilaksanakan pada bulan Maret, Juni, September, atau Desember.', 422);
-        }
+        return static::withoutGlobalScope('posyandu_tenant')
+            ->whereHas('jadwalPosyandu', fn ($q) => $q->withoutGlobalScope('posyandu_tenant')
+                ->where('posyandu_id', $posyanduId)
+                ->whereDate('tanggal_sesi', '>=', $tanggal->copy()->startOfQuarter()->toDateString())
+                ->whereDate('tanggal_sesi', '<=', $tanggal->copy()->endOfQuarter()->toDateString())
+                ->when($kecualiJadwalPosyanduId, fn ($q) => $q->whereKeyNot($kecualiJadwalPosyanduId)));
     }
 
     public function getActivitylogOptions(): LogOptions

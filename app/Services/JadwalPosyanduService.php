@@ -187,11 +187,14 @@ class JadwalPosyanduService
             $tanggalBerubah = true;
         }
 
-        if ($tanggalBerubah && $jadwal->jadwalMonitoringMpasi) {
-            JadwalMonitoringMpasi::pastikanBulanMonitoring($tanggal, 'Jadwal ini sudah memiliki jadwal MPASI. Hapus jadwal MPASI terlebih dahulu atau pilih tanggal lain.');
-        }
-
         $posyanduBerubah = (int) $jadwal->posyandu_id !== (int) $posyanduId;
+
+        // Jadwal MPASI ikut pindah bersama induknya; posyandu tujuan tidak boleh jadi punya dua
+        // jadwal MPASI dalam satu triwulan.
+        if (($tanggalBerubah || $posyanduBerubah) && $jadwal->jadwalMonitoringMpasi
+            && JadwalMonitoringMpasi::diTriwulanYangSama($posyanduId, $tanggal, $jadwal->id)->exists()) {
+            throw new \Exception("Jadwal ini sudah memiliki jadwal MPASI, sedangkan Posyandu tujuan sudah memiliki jadwal MPASI lain di Triwulan {$tanggal->quarter} Tahun {$tanggal->year}. Hapus salah satu jadwal MPASI terlebih dahulu atau pilih tanggal lain.", 422);
+        }
 
         $jadwal->update([
             'posyandu_id' => $posyanduId,
