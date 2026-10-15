@@ -113,7 +113,7 @@ trait KunjunganMilikPosyandu
             'kunjungan_balitas' => $this->balita?->isSasaranPadaTanggal($hariIni)
                 ? null : 'Anak ini sudah tidak termasuk sasaran balita pada hari ini (usia 60 bulan atau lebih).',
             'kunjungan_bumils' => $this->kehamilan?->berlangsungPadaTanggal($hariIni)
-                ? null : 'Kehamilan ini sudah berakhir, sehingga kunjungan ANC tidak dapat dilakukan. Catat sebagai kunjungan nifas bila masih dalam masa nifas.',
+                ? null : 'Kehamilan ini sudah berakhir (persalinan/keguguran), sehingga kunjungan ANC tidak dapat dilakukan. Ibu masuk sasaran nifas pada sesi posyandu berikutnya.',
             'kunjungan_nifas' => $this->kehamilan?->nifasPadaTanggal($hariIni)
                 ? null : 'Masa nifas ibu ini (42 hari pasca-salin) sudah terlewati pada hari ini.',
             default => null,
