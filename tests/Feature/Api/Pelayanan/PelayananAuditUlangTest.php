@@ -150,6 +150,20 @@ class PelayananAuditUlangTest extends TestCase
         $this->assertFalse((bool) $k->fresh()->mt_bumil_kek);
     }
 
+    public function test_peran_salah_tetap_403_walau_isian_di_luar_batas_umur()
+    {
+        // Cek peran & urutan langkah dulu, baru aturan umur (dulu umur lebih dulu -> 422 menutupi 403).
+        $sesi = $this->sesi(now()->toDateString(), 'aktif');
+        $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => now()->subMonths(30)->toDateString()]);
+        $k = KunjunganBalita::create(['balita_id' => $balita->id, 'jadwal_posyandu_id' => $sesi->id, 'tgl_kunjungan' => now()->toDateString(), 'status_pelayanan' => 'antri_meja_5', 'jenis_kunjungan' => 'posyandu']);
+
+        $this->actingAs($this->bidan, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k->id}/edukasi", ['asi_eksklusif' => true, 'mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true])
+            ->assertStatus(403);
+        $this->actingAs($this->kader, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k->id}/edukasi", ['asi_eksklusif' => true, 'mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['asi_eksklusif']);
+        $this->assertSame('antri_meja_5', $k->fresh()->status_pelayanan);
+    }
+
     public function test_lila_balita_di_bawah_6_bulan_ditolak()
     {
         // P9

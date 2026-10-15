@@ -135,17 +135,19 @@ class KunjunganBalitaService
         }
 
 
+        $kunjungan->tolakIsianDiLuarUmur($data, [
+            'lila' => [6, null, 'LiLA hanya diukur untuk balita usia 6 bulan ke atas'],
+        ]);
+
         DB::beginTransaction();
         try {
-
-
             $kunjungan->berat = $data['berat'];
             $kunjungan->tinggi = $data['tinggi'];
             $kunjungan->lila = $data['lila'] ?? null;
             $kunjungan->lingkar_kepala = $data['lingkar_kepala'] ?? null;
             $kunjungan->cara_ukur = $data['cara_ukur'];
             $kunjungan->pitting_edema = $data['pitting_edema'] ?? null;
-            
+
 
 
             $kunjungan->kader_pengukur_id = $user->id;
@@ -210,6 +212,11 @@ class KunjunganBalitaService
         }
 
 
+        $kunjungan->tolakIsianDiLuarUmur($data, [
+            'vit_a' => [6, null, 'Vitamin A hanya untuk balita usia 6 bulan ke atas'],
+            'obat_cacing' => [13, null, 'Obat cacing hanya untuk balita usia 13 bulan ke atas'],
+        ]);
+
         DB::beginTransaction();
         try {
             $kunjungan->fill($data);
@@ -246,6 +253,11 @@ class KunjunganBalitaService
             }
         }
 
+
+        $kunjungan->tolakIsianDiLuarUmur($data, [
+            'asi_eksklusif' => [null, 24, 'ASI hanya dicatat untuk balita usia sampai 24 bulan'],
+            'mpasi_mbs_prohe_sesuai' => [6, null, 'MPASI hanya untuk balita usia 6 bulan ke atas'],
+        ]);
 
         DB::beginTransaction();
         try {

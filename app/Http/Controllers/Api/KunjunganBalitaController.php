@@ -9,7 +9,6 @@ use App\Models\KunjunganBalita;
 use App\Services\KunjunganBalitaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 /**
  * @group 6. Pelayanan & Kunjungan
@@ -143,9 +142,6 @@ class KunjunganBalitaController extends Controller
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
-        $this->tolakIsianDiLuarUmur($kunjungan, $request->only('lila'), [
-            'lila' => [6, null, 'LiLA hanya diukur untuk balita usia 6 bulan ke atas'],
-        ]);
 
         try {
             $result = $this->service->ukurBalita($kunjungan, $request->all(), auth()->user());
@@ -240,10 +236,6 @@ class KunjunganBalitaController extends Controller
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
-        $this->tolakIsianDiLuarUmur($kunjungan, $validatedData, [
-            'vit_a' => [6, null, 'Vitamin A hanya untuk balita usia 6 bulan ke atas'],
-            'obat_cacing' => [13, null, 'Obat cacing hanya untuk balita usia 13 bulan ke atas'],
-        ]);
 
         try {
             $result = $this->service->tindakanMedis($kunjungan, $validatedData, auth()->user());
@@ -298,10 +290,6 @@ class KunjunganBalitaController extends Controller
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
-        $this->tolakIsianDiLuarUmur($kunjungan, $validatedData, [
-            'asi_eksklusif' => [null, 24, 'ASI hanya dicatat untuk balita usia sampai 24 bulan'],
-            'mpasi_mbs_prohe_sesuai' => [6, null, 'MPASI hanya untuk balita usia 6 bulan ke atas'],
-        ]);
 
         try {
             $result = $this->service->edukasi($kunjungan, $validatedData, auth()->user());
@@ -412,30 +400,5 @@ class KunjunganBalitaController extends Controller
             'success' => true,
             'message' => 'Pendaftaran kunjungan berhasil dibatalkan.',
         ]);
-    }
-
-    /**
-     * Isian bersyarat umur (sama dengan FE yang menonaktifkannya): nilai "ya" ditolak bila umur
-     * bulan penuh pada TANGGAL KUNJUNGAN di luar batas. Dulu hanya FE yang membatasi, sehingga
-     * lewat API bayi 10 bulan bisa tercatat mendapat obat cacing dan ikut ke ekspor.
-     *
-     * @param  array<string, array{0: ?int, 1: ?int, 2: string}>  $batas  field => [min, max, pesan]
-     */
-    private function tolakIsianDiLuarUmur(KunjunganBalita $kunjungan, array $data, array $batas): void
-    {
-        if (! $kunjungan->balita?->tgl_lahir || ! $kunjungan->tgl_kunjungan) {
-            return;
-        }
-        $umur = (int) Carbon::parse($kunjungan->balita->tgl_lahir)->diffInMonths(Carbon::parse($kunjungan->tgl_kunjungan));
-
-        $galat = [];
-        foreach ($batas as $field => [$min, $max, $pesan]) {
-            if (! empty($data[$field]) && (($min !== null && $umur < $min) || ($max !== null && $umur > $max))) {
-                $galat[$field] = "{$pesan} (usia saat kunjungan: {$umur} bulan).";
-            }
-        }
-        if ($galat) {
-            throw ValidationException::withMessages($galat);
-        }
     }
 }

@@ -112,4 +112,30 @@ class KunjunganBalita extends Model
     {
         return $this->belongsTo(JadwalPosyandu::class, 'jadwal_posyandu_id');
     }
+
+    /**
+     * Isian bersyarat umur (sama dengan FE yang menonaktifkannya): nilai "ya" ditolak bila umur
+     * bulan penuh pada TANGGAL KUNJUNGAN di luar batas. Dulu hanya FE yang membatasi, sehingga
+     * lewat API bayi 10 bulan bisa tercatat mendapat obat cacing dan ikut ke ekspor. Dipanggil
+     * service SESUDAH cek peran & urutan langkah (403 untuk peran yang salah, apa pun isiannya).
+     *
+     * @param  array<string, array{0: ?int, 1: ?int, 2: string}>  $batas  field => [min, max, pesan]
+     */
+    public function tolakIsianDiLuarUmur(array $data, array $batas): void
+    {
+        if (! $this->balita?->tgl_lahir || ! $this->tgl_kunjungan) {
+            return;
+        }
+        $umur = (int) \Carbon\Carbon::parse($this->balita->tgl_lahir)->diffInMonths(\Carbon\Carbon::parse($this->tgl_kunjungan));
+
+        $galat = [];
+        foreach ($batas as $field => [$min, $max, $pesan]) {
+            if (! empty($data[$field]) && (($min !== null && $umur < $min) || ($max !== null && $umur > $max))) {
+                $galat[$field] = "{$pesan} (usia saat kunjungan: {$umur} bulan).";
+            }
+        }
+        if ($galat) {
+            throw \Illuminate\Validation\ValidationException::withMessages($galat);
+        }
+    }
 }
