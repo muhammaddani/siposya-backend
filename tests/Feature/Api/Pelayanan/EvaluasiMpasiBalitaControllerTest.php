@@ -126,7 +126,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'jadwal_posyandu_id' => $this->jadwal->id,
             'balita_id' => $this->balita->id,
             'tgl_kunjungan' => Carbon::today(),
-            'status_pelayanan' => 'antri_meja_2',
+            'status_pelayanan' => 'antri_meja_5', // evaluasi dicatat di Langkah 5
             'jenis_kunjungan' => 'posyandu',
         ]);
 
@@ -143,6 +143,23 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         $response->assertStatus(201);
     }
     
+    public function test_evaluasi_ditolak_sebelum_kunjungan_sampai_langkah_5()
+    {
+        // P2: dulu kunjungan Langkah 2 diterima; bila kemudian dibatalkan/mangkir evaluasinya tertinggal.
+        $kunjungan = KunjunganBalita::create([
+            'jadwal_posyandu_id' => $this->jadwal->id, 'balita_id' => $this->balita->id,
+            'tgl_kunjungan' => Carbon::today(), 'status_pelayanan' => 'antri_meja_2', 'jenis_kunjungan' => 'posyandu',
+        ]);
+        $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $this->payloadStore)
+            ->assertStatus(422)->assertJsonPath('message', 'Evaluasi MPASI dicatat di Langkah 5. Selesaikan langkah sebelumnya terlebih dahulu.');
+
+        // Kunjungan rumah yang belum diukur juga ditolak.
+        $kunjungan->update(['jenis_kunjungan' => 'kunjungan_rumah']);
+        $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $this->payloadStore)
+            ->assertStatus(422)->assertJsonPath('message', 'Isi pengukuran (Langkah 2) kunjungan rumah ini terlebih dahulu sebelum evaluasi MPASI.');
+        $this->assertSame(0, EvaluasiMpasiBalita::count());
+    }
+
     public function test_role_medis_operasional_bisa_buat_evaluasi_saat_sweeping()
     {
         KunjunganBalita::create([
@@ -151,6 +168,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'tgl_kunjungan' => Carbon::today(),
             'status_pelayanan' => 'antri_meja_2',
             'jenis_kunjungan' => 'kunjungan_rumah', // SWEEPING
+            'kader_pengukur_id' => $this->kader->id, // sudah diukur (Langkah 2)
         ]);
 
         // Nakes & Bidan yang tadi diblok, sekarang diizinkan
@@ -166,6 +184,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'tgl_kunjungan' => Carbon::today(),
             'status_pelayanan' => 'antri_meja_2',
             'jenis_kunjungan' => 'kunjungan_rumah', // SWEEPING
+            'kader_pengukur_id' => $this->kader->id, // sudah diukur (Langkah 2)
         ]);
 
         $giziRoles = [$this->petugas_gizi_assigned, $this->koordinator_gizi];
@@ -458,7 +477,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
             'posyandu_id' => $this->posyandu->id, 'jadwal_posyandu_id' => $sesiKemarin->id, 'status_acc' => 'disetujui',
             'dijadwalkan_oleh' => $this->admin->id, 'acc_oleh' => $this->admin->id,
         ]);
-        $this->checkIn($sesiKemarin, ['tgl_kunjungan' => Carbon::today()->toDateString(), 'jenis_kunjungan' => 'kunjungan_rumah', 'status_pelayanan' => 'antri_meja_5']);
+        $this->checkIn($sesiKemarin, ['tgl_kunjungan' => Carbon::today()->toDateString(), 'jenis_kunjungan' => 'kunjungan_rumah', 'status_pelayanan' => 'antri_meja_5', 'kader_pengukur_id' => $this->kader->id]);
 
         $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/monitoring-mpasi', array_merge($this->payloadStore, [
             'jadwal_mpasi_id' => $mpasiKemarin->id,

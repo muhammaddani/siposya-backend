@@ -92,6 +92,7 @@ class EvaluasiMpasiBalitaService
     {
         $kunjungan = $this->kunjunganUntukEvaluasiBaru($data);
         $this->checkStoreAccess($kunjungan, $user);
+        $this->pastikanSudahDiLangkah5($kunjungan);
 
         $data['created_by'] = $user->id;
 
@@ -147,11 +148,29 @@ class EvaluasiMpasiBalitaService
         return $kunjungan;
     }
 
+    /**
+     * Evaluasi dicatat di Langkah 5: kunjungan sesi sudah sampai antrean Langkah 5 (atau selesai);
+     * kunjungan rumah sudah diukur (tanggal kunjungan rumah = tanggal pengukuran pertama). Dulu
+     * kunjungan di Langkah 2-3 diterima: bila kemudian dibatalkan/mangkir, evaluasinya tertinggal,
+     * terekspor, dan memakai jatah triwulan anak itu.
+     */
+    private function pastikanSudahDiLangkah5(KunjunganBalita $kunjungan): void
+    {
+        $sudah = $kunjungan->jenis_kunjungan === 'kunjungan_rumah'
+            ? (bool) $kunjungan->kader_pengukur_id
+            : in_array($kunjungan->status_pelayanan, ['antri_meja_5', 'selesai'], true);
+        if (! $sudah) {
+            abort(422, $kunjungan->jenis_kunjungan === 'kunjungan_rumah'
+                ? 'Isi pengukuran (Langkah 2) kunjungan rumah ini terlebih dahulu sebelum evaluasi MPASI.'
+                : 'Evaluasi MPASI dicatat di Langkah 5. Selesaikan langkah sebelumnya terlebih dahulu.');
+        }
+    }
+
     private function checkStoreAccess(KunjunganBalita $kunjungan, $user)
     {
         $role = $user->role;
         $isSweeping = $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
-        
+
         if ($isSweeping) {
             if (!in_array($role, ['kader', 'bidan', 'nakes'])) {
                 abort(403, 'Akses ditolak. Saat sweeping, form awal MPASI hanya boleh diisi oleh Kader, Bidan, atau Nakes.');
@@ -168,7 +187,7 @@ class EvaluasiMpasiBalitaService
         $role = $user->role;
         $isAhliGizi = in_array($role, ['petugas_gizi', 'koordinator_gizi']);
         $isToday = \Carbon\Carbon::parse($evaluasi->tanggal_monitoring)->isToday();
-        
+
         if (!$isToday) {
             if (!$isAhliGizi) {
                 abort(403, 'Data riwayat MPASI terkunci. Revisi histori HANYA boleh dilakukan oleh Petugas Gizi atau Koordinator Gizi.');
@@ -182,7 +201,7 @@ class EvaluasiMpasiBalitaService
         } else {
             $kunjungan = $evaluasi->kunjunganTerkait();
             $isSweeping = $kunjungan && $kunjungan->jenis_kunjungan === 'kunjungan_rumah';
-            
+
             if (!$isAhliGizi) {
                 if ($isSweeping) {
                     if (!in_array($role, ['kader', 'bidan', 'nakes'])) {

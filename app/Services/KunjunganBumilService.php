@@ -142,6 +142,10 @@ class KunjunganBumilService
             $kunjungan->berat = $data['berat'];
             $kunjungan->tinggi = $data['tinggi'];
             $kunjungan->lila = $data['lila'];
+            // MT bumil KEK hanya untuk LILA < 23,5 cm: revisi LILA ke >= 23,5 membatalkan centangnya.
+            if ($kunjungan->lila !== null && (float) $kunjungan->lila >= 23.5 && $kunjungan->mt_bumil_kek) {
+                $kunjungan->mt_bumil_kek = false;
+            }
             $kunjungan->kader_pengukur_id = $user->id;
 
             $kunjungan->save();

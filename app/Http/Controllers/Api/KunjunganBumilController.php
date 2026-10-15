@@ -201,7 +201,7 @@ class KunjunganBumilController extends Controller
     public function tindakan(Request $request, $id)
     {
         $validatedData = $request->validate([
-            'tekanan_darah' => 'required|string|max:10',
+            'tekanan_darah' => ['required', 'string', 'regex:/^\d{2,3}\/\d{2,3}$/'], // sistolik/diastolik, mis. 120/80 (kode e-PPGBM dari sistolik)
             'ttd_diterima' => 'required|integer|min:0|max:90',
             'rujuk' => 'boolean',
         ]);
@@ -335,6 +335,10 @@ class KunjunganBumilController extends Controller
                 'success' => false,
                 'message' => 'Data ini bukan mangkir. Tidak bisa dilakukan sweeping.',
             ], 422);
+        }
+
+        if ($alasan = $kunjungan->alasanTidakBisaSweeping()) {
+            return response()->json(['success' => false, 'message' => $alasan], 422);
         }
 
         $status = 'antri_meja_2';

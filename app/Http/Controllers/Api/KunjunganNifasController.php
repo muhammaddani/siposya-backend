@@ -206,7 +206,7 @@ class KunjunganNifasController extends Controller
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
 
         $validatedData = $request->validate([
-            'tekanan_darah' => 'required|string|max:10',
+            'tekanan_darah' => ['required', 'string', 'regex:/^\d{2,3}\/\d{2,3}$/'], // sistolik/diastolik, mis. 120/80 (kode e-PPGBM dari sistolik)
             'pemberian_vit_a' => 'required|boolean',
         ]);
 
@@ -291,6 +291,10 @@ class KunjunganNifasController extends Controller
                 'success' => false,
                 'message' => 'Data ini bukan mangkir. Tidak bisa dilakukan sweeping.',
             ], 422);
+        }
+
+        if ($alasan = $kunjungan->alasanTidakBisaSweeping()) {
+            return response()->json(['success' => false, 'message' => $alasan], 422);
         }
 
         $status = 'antri_meja_2';

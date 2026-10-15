@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
+use App\Models\Kehamilan;
 use App\Models\KunjunganNifas;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -89,8 +90,9 @@ class KunjunganNifasService
             throw new \Exception('Tanggal persalinan belum tercatat. Harap tutup/selesaikan kehamilan secara manual terlebih dahulu.', 422);
         }
 
-        $tanggalSelesai = Carbon::parse($kehamilan->tanggal_selesai);
-        if ($tanggalSelesai->diffInDays(now(), false) > 42) {
+        // Satu definisi masa nifas (0-42 hari, inklusif) dengan auto-mangkir & dasbor. Dulu
+        // diffInDays(now()) berupa pecahan + jam, sehingga ibu hari ke-42 ditolak lalu dicatat mangkir.
+        if (! Kehamilan::whereKey($kehamilan->id)->nifasPada(Carbon::today())->exists()) {
             throw new \Exception('Masa Nifas ibu ini (42 hari pasca-salin) telah terlewati.', 422);
         }
 
@@ -139,7 +141,7 @@ class KunjunganNifasService
     {
         $isLocked = $this->checkRoleAccess($kunjungan, $user, 2);
         $userId = $user->id;
-        
+
         if ($isLocked) {
             $pesan = 'Revisi historis data berhasil disimpan.';
         } else {

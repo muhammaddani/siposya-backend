@@ -281,7 +281,7 @@ class AntreanService
 
             $dynamicNifas = IbuHamil::whereIn('posyandu_id', $activePosyanduIds)
                 ->with(['kehamilans' => fn ($q) => $q->where('status', 'selesai')->latest('tanggal_selesai')])
-                ->whereHas('kehamilans', fn ($k) => $k->where('status', 'selesai')->where('tanggal_selesai', '>=', Carbon::now()->subDays(42)))
+                ->whereHas('kehamilans', fn ($k) => $k->nifasPada(Carbon::today())) // sama dengan check-in & auto-mangkir
                 ->whereDoesntHave('kehamilans.kunjunganNifas', function ($q) use ($activeSessionIds) {
                     $q->whereIn('jadwal_posyandu_id', $activeSessionIds);
                 })->get()->map(function ($b) {

@@ -48,7 +48,7 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
             'jadwal_posyandu_id' => $jadwal->id,
             'balita_id' => $balita->id,
             'tgl_kunjungan' => Carbon::today(),
-            'status_pelayanan' => 'antri_meja_2',
+            'status_pelayanan' => 'antri_meja_5', // evaluasi dicatat di Langkah 5
             'jenis_kunjungan' => 'posyandu',
         ]);
 
@@ -99,6 +99,7 @@ class EvaluasiMpasiBalitaServiceTest extends TestCase
             'tgl_kunjungan' => Carbon::today(),
             'status_pelayanan' => 'antri_meja_2',
             'jenis_kunjungan' => 'kunjungan_rumah', // SWEEPING
+            'kader_pengukur_id' => User::factory()->create(['role' => 'kader'])->id, // sudah diukur (Langkah 2)
         ]);
 
         $bidan = User::factory()->create(['role' => 'bidan']);

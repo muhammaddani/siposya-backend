@@ -3,6 +3,8 @@
 namespace App\Models\Traits;
 
 use App\Models\JadwalPosyandu;
+use App\Models\Kehamilan;
+use Carbon\Carbon;
 
 /**
  * Kepemilikan kunjungan (balita, bumil, nifas).
@@ -16,7 +18,71 @@ use App\Models\JadwalPosyandu;
  */
 trait KunjunganMilikPosyandu
 {
-    /** Kunjungan yang terjadi di sesi milik posyandu-posyandu ini. */
+    /**
+     * Kunjungan rumah (sweeping) boleh diisi tidak berurutan. Status dihitung dari langkah yang
+     * sudah terisi (langkah pertama yang kosong; semua terisi = selesai). Dulu status hanya maju
+     * dari status persis sebelumnya, sehingga sweeping yang melewati satu langkah tidak pernah
+     * selesai sampai cron akhir bulan. Tanggal kunjungan rumah = tanggal pengukuran pertama
+     * (dulu tanggal tombol "Kunjungan Rumah" ditekan, walau diukur di hari lain).
+     */
+    protected static function bootKunjunganMilikPosyandu(): void
+    {
+        static::saving(function ($kunjungan) {
+            if ($kunjungan->jenis_kunjungan !== 'kunjungan_rumah'
+                || ! str_starts_with((string) $kunjungan->status_pelayanan, 'antri_meja_')) {
+                return;
+            }
+
+            if ($kunjungan->kader_pengukur_id && $kunjungan->isDirty('kader_pengukur_id')
+                && $kunjungan->getOriginal('kader_pengukur_id') === null) {
+                $kunjungan->{$kunjungan->kolomTanggalKunjungan()} = Carbon::today();
+            }
+
+            $kunjungan->status_pelayanan = match (true) {
+                ! $kunjungan->kader_pengukur_id => 'antri_meja_2',
+                ! $kunjungan->kader_pencatat_id => 'antri_meja_3',
+                ! $kunjungan->nakes_tindakan_id => 'antri_meja_4',
+                ! $kunjungan->kader_penyuluh_id => 'antri_meja_5',
+                default => 'selesai',
+            };
+        });
+    }
+
+    public function kolomTanggalKunjungan(): string
+    {
+        return [
+            'kunjungan_balitas' => 'tgl_kunjungan',
+            'kunjungan_bumils' => 'tanggal_anc',
+            'kunjungan_nifas' => 'tanggal_kunjungan',
+        ][$this->getTable()];
+    }
+
+    /**
+     * Alasan kunjungan rumah tidak boleh dimulai HARI INI. Tanggal kegiatan pindah ke hari ini,
+     * jadi kelayakan dinilai ulang (umur balita < 60 bulan, kehamilan masih berlangsung, nifas
+     * 0-42 hari), dan hanya untuk mangkir dari sesi bulan berjalan (daftar mangkir & penutupan
+     * sweeping akhir bulan per bulan berjalan). Dulu: nifas hari ke-55 / ANC sesudah melahirkan
+     * tetap tercatat dan terekspor.
+     */
+    public function alasanTidakBisaSweeping(): ?string
+    {
+        $hariIni = Carbon::today();
+        $tanggalSesi = JadwalPosyandu::withoutGlobalScopes()->whereKey($this->jadwal_posyandu_id)->value('tanggal_sesi');
+        if (! $tanggalSesi || ! Carbon::parse($tanggalSesi)->isSameMonth($hariIni)) {
+            return 'Kunjungan rumah hanya dapat dilakukan untuk sasaran yang tidak hadir di sesi bulan berjalan.';
+        }
+
+        return match ($this->getTable()) {
+            'kunjungan_balitas' => $this->balita?->isSasaranPadaTanggal($hariIni)
+                ? null : 'Anak ini sudah tidak termasuk sasaran balita pada hari ini (usia 60 bulan atau lebih).',
+            'kunjungan_bumils' => Kehamilan::whereKey($this->kehamilan_id)->berlangsungPada($hariIni)->exists()
+                ? null : 'Kehamilan ini sudah berakhir, sehingga kunjungan ANC tidak dapat dilakukan. Catat sebagai kunjungan nifas bila masih dalam masa nifas.',
+            'kunjungan_nifas' => Kehamilan::whereKey($this->kehamilan_id)->nifasPada($hariIni)->exists()
+                ? null : 'Masa nifas ibu ini (42 hari pasca-salin) sudah terlewati pada hari ini.',
+            default => null,
+        };
+    }
+
     /** Kunjungan sesi (bukan kunjungan rumah/sweeping yang berjalan sampai akhir bulan). */
     public function scopeBukanKunjunganRumah($query)
     {
@@ -25,6 +91,7 @@ trait KunjunganMilikPosyandu
         return $query->where(fn ($q) => $q->whereNull($kolom)->orWhere($kolom, '!=', 'kunjungan_rumah'));
     }
 
+    /** Kunjungan yang terjadi di sesi milik posyandu-posyandu ini. */
     public function scopeMilikPosyandu($query, array $posyanduIds)
     {
         return $query->whereIn($query->qualifyColumn('jadwal_posyandu_id'), function ($sub) use ($posyanduIds) {

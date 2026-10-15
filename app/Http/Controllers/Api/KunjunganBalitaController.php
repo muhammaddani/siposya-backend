@@ -143,6 +143,9 @@ class KunjunganBalitaController extends Controller
 
         $kunjungan = KunjunganBalita::with('balita')->findOrFail($id);
         $this->checkPosyanduAccess($kunjungan->posyanduPemilikId());
+        $this->tolakIsianDiLuarUmur($kunjungan, $request->only('lila'), [
+            'lila' => [6, null, 'LiLA hanya diukur untuk balita usia 6 bulan ke atas'],
+        ]);
 
         try {
             $result = $this->service->ukurBalita($kunjungan, $request->all(), auth()->user());
@@ -340,6 +343,10 @@ class KunjunganBalitaController extends Controller
                 'success' => false,
                 'message' => 'Data ini bukan mangkir. Tidak bisa dilakukan sweeping.',
             ], 422);
+        }
+
+        if ($alasan = $kunjungan->alasanTidakBisaSweeping()) {
+            return response()->json(['success' => false, 'message' => $alasan], 422);
         }
 
         $status = 'antri_meja_2';
