@@ -127,6 +127,7 @@ Route::prefix('v1')->group(function () {
         // ==========================================
         // Throttle per user: mencegah enumerasi NIK.
         Route::get('/sasaran/check-nik/{nik}', [\App\Http\Controllers\Api\SasaranCheckController::class, 'checkNik'])->middleware(['role:bidan,kader', 'throttle:30,1']);
+        Route::get('/sasaran/check-duplikat', [\App\Http\Controllers\Api\SasaranCheckController::class, 'checkDuplikat'])->middleware(['role:bidan,kader', 'throttle:30,1']);
 
         Route::prefix('sasaran/balita')->group(function () {
             // Read-Only

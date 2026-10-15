@@ -12,8 +12,10 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
  * sehingga semua jalur (service, seeder, factory, restore mutasi) ikut tercatat.
  *
  * - created: buka baris pertama sejak tanggal created_at (tanggal pendaftaran);
- * - posyandu_id berubah: tutup baris aktif dan buka baris baru per hari ini;
- * - hapus / lulus: TIDAK mengubah riwayat (status sasaran memakai deleted_at & aturan umur).
+ * - posyandu_id berubah: tutup baris aktif dan buka baris baru per hari ini (koreksi di hari
+ *   yang sama mengganti posyandu baris aktif);
+ * - hapus / lulus: TIDAK mengubah riwayat (status sasaran memakai deleted_at & aturan umur);
+ * - dipulihkan: baris lama ditutup per tanggal hapus, baris baru dibuka hari ini.
  */
 trait MencatatRiwayatPosyandu
 {
@@ -26,8 +28,39 @@ trait MencatatRiwayatPosyandu
         });
 
         static::updated(function ($model) {
+            $hariIni = Carbon::today();
+            $kolomHapus = method_exists($model, 'getDeletedAtColumn') ? $model->getDeletedAtColumn() : null;
+
+            // Dipulihkan (restore mutasi): selama terhapus, sasaran bukan anggota posyandu mana pun.
+            // Baris aktif ditutup per TANGGAL HAPUS (bukan hari ini), agar S & ekspor bulan-bulan
+            // ketika ia terhapus tidak berubah surut setelah dipulihkan.
+            if ($kolomHapus && $model->wasChanged($kolomHapus) && $model->{$kolomHapus} === null) {
+                $dihapusPada = $model->getPrevious()[$kolomHapus] ?? null;
+                if ($dihapusPada) {
+                    $model->riwayatPosyandu()->whereNull('selesai')
+                        ->update(['selesai' => Carbon::parse($dihapusPada)->toDateString()]);
+                }
+                if ($model->posyandu_id) {
+                    $model->bukaRiwayatPosyandu($hariIni);
+                }
+
+                return;
+            }
+
             if ($model->wasChanged('posyandu_id')) {
-                $hariIni = Carbon::today();
+                $aktif = $model->riwayatPosyandu()->whereNull('selesai')->latest('id')->first();
+
+                // Koreksi di hari yang sama (mis. salah pilih posyandu saat mendaftar): ganti
+                // posyandu baris itu, jangan meninggalkan baris nol hari yang lalu terbaca sebagai
+                // posyandu pendaftaran di ekspor identitas.
+                if ($aktif && Carbon::parse($aktif->mulai)->isSameDay($hariIni)) {
+                    $model->posyandu_id
+                        ? $aktif->update(['posyandu_id' => $model->posyandu_id])
+                        : $aktif->update(['selesai' => $hariIni->toDateString()]);
+
+                    return;
+                }
+
                 $model->riwayatPosyandu()->whereNull('selesai')->update(['selesai' => $hariIni->toDateString()]);
                 if ($model->posyandu_id) {
                     $model->bukaRiwayatPosyandu($hariIni);

@@ -31,7 +31,7 @@ class BalitaKlinisSeeder extends Seeder
             // GENERATE BALITA PERSONAS
             // 1. Normal (15 Anak)
             for ($i = 0; $i < 15; $i++) {
-                $umurSekarang = mt_rand(6, 60);
+                $umurSekarang = mt_rand(6, 59); // sasaran < 60 bulan
                 $bLahir = 3.1 + (mt_rand(-5, 5) / 10);
                 $tLahir = 49.0 + (mt_rand(-20, 20) / 10);
                 $this->createBalitaAndVisits($faker, $posyandu, $jadwalLamaList, $jadwalHariIni, $kaderList, 
@@ -40,7 +40,7 @@ class BalitaKlinisSeeder extends Seeder
 
             // 2. Stunting (4 Anak)
             for ($i = 0; $i < 4; $i++) {
-                $umurSekarang = mt_rand(24, 60);
+                $umurSekarang = mt_rand(24, 59); // sasaran < 60 bulan
                 $bLahir = 2.8;
                 $tLahir = 45.0; // Sangat pendek dari lahir (bayi kecil)
                 $this->createBalitaAndVisits($faker, $posyandu, $jadwalLamaList, $jadwalHariIni, $kaderList, 
@@ -105,7 +105,7 @@ class BalitaKlinisSeeder extends Seeder
                 }
             }
 
-            $umurBulanSaatIni = Carbon::parse($balita->tgl_lahir)->diffInMonths(Carbon::parse($jadwalHistori->tanggal_sesi), false);
+            $umurBulanSaatIni = (int) Carbon::parse($balita->tgl_lahir)->diffInMonths(Carbon::parse($jadwalHistori->tanggal_sesi), false); // bulan penuh
 
             // Jika belum lahir pada tanggal sesi jadwal ini, atau sudah lebih dari 60 bulan (lulus balita), skip kunjungan
             if ($umurBulanSaatIni < 0 || $umurBulanSaatIni > 60) continue;
@@ -181,8 +181,8 @@ class BalitaKlinisSeeder extends Seeder
             elseif ($randStatus <= 60) $statusLive = 'antri_meja_4';
             elseif ($randStatus <= 80) $statusLive = 'antri_meja_5';
             
-            $umurBulanLive = Carbon::parse($balita->tgl_lahir)->diffInMonths(Carbon::parse($jadwalLive->tanggal_sesi), false);
-            if ($umurBulanLive >= 0) {
+            $umurBulanLive = (int) Carbon::parse($balita->tgl_lahir)->diffInMonths(Carbon::parse($jadwalLive->tanggal_sesi), false);
+            if ($umurBulanLive >= 0 && $umurBulanLive < 60) {
                 $kunjunganLive = KunjunganBalita::create([
                     'balita_id' => $balita->id,
                     'jadwal_posyandu_id' => $jadwalLive->id,

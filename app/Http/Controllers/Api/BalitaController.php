@@ -126,6 +126,9 @@ class BalitaController extends Controller
         $request->validate([
             'nik' => 'required|string|digits:16',
             'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
+            // Isian form pendaftaran yang ikut diperbarui (dulu dibuang diam-diam).
+            'alamat_lengkap' => 'nullable|string',
+            'hp_ortu' => 'nullable|string|max:20',
         ]);
 
         $this->checkPosyanduAccess($request->posyandu_id);
@@ -141,13 +144,16 @@ class BalitaController extends Controller
         }
 
         DB::transaction(function () use ($balita, $request) {
+            $balita->forceFill(['alasan_hapus' => null]);
             $balita->restore();
-            $balita->update([
+            $balita->update(array_filter([
                 'posyandu_id' => $request->posyandu_id,
-                // Wilayah ikut posyandu tujuan; alamat lengkap diperbarui lewat form edit.
+                // Wilayah ikut posyandu tujuan.
                 'nagari_id' => Posyandu::whereKey($request->posyandu_id)->value('nagari_id'),
+                'alamat_lengkap' => $request->input('alamat_lengkap'),
+                'hp_ortu' => $request->input('hp_ortu'),
                 'updated_by' => auth()->id(),
-            ]);
+            ], fn ($v) => $v !== null && $v !== ''));
         });
 
         return response()->json([
@@ -219,11 +225,18 @@ class BalitaController extends Controller
      * @response 200 { "success": true, "message": "Data Balita berhasil dihapus." }
      * @response 403 { "success": false, "message": "Akses ditolak. Hanya Bidan yang dapat menghapus data." }
      */
-    public function destroy($id)
+    public function destroy(\Illuminate\Http\Request $request, $id)
     {
+        // Alasan menentukan pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor; pindah/
+        // meninggal/lainnya tetap dihitung untuk bulan-bulan saat masih aktif.
+        $request->validate(['alasan_hapus' => 'nullable|in:pindah,meninggal,dobel,lainnya',]);
+
         $balita = Balita::findOrFail($id);
         $this->checkPosyanduAccess($balita->posyandu_id);
-        $balita->delete(); // Spatie log akan otomatis mencatat aksi DELETE ini
+        DB::transaction(function () use ($balita, $request) {
+            $balita->forceFill(['alasan_hapus' => $request->input('alasan_hapus')])->save();
+            $balita->delete(); // Spatie log akan otomatis mencatat aksi DELETE ini
+        });
 
         return response()->json([
             'success' => true,

@@ -98,21 +98,44 @@ class IbuHamilController extends Controller
         $request->validate([
             'nik' => 'required|string|digits:16',
             'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
+            // Isian form pendaftaran yang ikut disimpan (dulu dibuang diam-diam).
+            'alamat_lengkap' => 'nullable|string',
+            'no_telp' => 'nullable|string|max:20',
+            'hpht_pendaftaran' => 'nullable|date',
         ]);
 
         $this->checkPosyanduAccess($request->posyandu_id);
 
         $bumil = IbuHamil::withoutGlobalScopes()->onlyTrashed()->where('nik', $request->nik)->firstOrFail();
-        
-        DB::transaction(function () use ($bumil, $request) {
-            $bumil->restore();
-            $bumil->update([
-                'posyandu_id' => $request->posyandu_id,
-                // Wilayah ikut posyandu tujuan; alamat lengkap diperbarui lewat form edit.
-                'nagari_id' => Posyandu::whereKey($request->posyandu_id)->value('nagari_id'),
-                'updated_by' => auth()->id(),
-            ]);
-        });
+
+        // HPHT diisi & ibu tidak punya kehamilan aktif: catat kehamilan barunya sekalian, dengan
+        // aturan yang sama seperti "Hamil Baru".
+        $dataKehamilan = null;
+        if ($request->filled('hpht_pendaftaran') && ! $bumil->kehamilans()->where('status', 'aktif')->exists()) {
+            $request->merge(['kehamilan_ke' => $request->input('kehamilan_ke') ?: ($bumil->kehamilans()->max('kehamilan_ke') ?? 0) + 1]);
+            $dataKehamilan = $request->validate($this->aturanKehamilanBaru($bumil), $this->pesanKehamilanBaru($bumil));
+        }
+
+        try {
+            DB::transaction(function () use ($bumil, $request, $dataKehamilan) {
+                $bumil->forceFill(['alasan_hapus' => null]);
+                $bumil->restore();
+                $bumil->update(array_filter([
+                    'posyandu_id' => $request->posyandu_id,
+                    // Wilayah ikut posyandu tujuan.
+                    'nagari_id' => Posyandu::whereKey($request->posyandu_id)->value('nagari_id'),
+                    'alamat_lengkap' => $request->input('alamat_lengkap'),
+                    'no_telp' => $request->input('no_telp'),
+                    'updated_by' => auth()->id(),
+                ], fn ($v) => $v !== null && $v !== ''));
+
+                if ($dataKehamilan) {
+                    $this->service->tambahKehamilan($bumil, $dataKehamilan, auth()->id());
+                }
+            });
+        } catch (\Exception $e) {
+            return $this->errorResponse($e);
+        }
 
         return response()->json([
             'success' => true,
@@ -183,11 +206,17 @@ class IbuHamilController extends Controller
      *
      * @response 200 { "success": true, "message": "Data ibu hamil berhasil dihapus dari sistem." }
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
+        // Alasan menentukan pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor.
+        $request->validate(['alasan_hapus' => 'nullable|in:pindah,meninggal,dobel,lainnya',]);
+
         $bumil = IbuHamil::findOrFail($id);
         $this->checkPosyanduAccess($bumil->posyandu_id);
-        $bumil->delete();
+        DB::transaction(function () use ($bumil, $request) {
+            $bumil->forceFill(['alasan_hapus' => $request->input('alasan_hapus')])->save();
+            $bumil->delete();
+        });
 
         return response()->json([
             'success' => true,
@@ -263,21 +292,7 @@ class IbuHamilController extends Controller
         $bumil = IbuHamil::findOrFail($id);
         $this->checkPosyanduAccess($bumil->posyandu_id);
 
-        $maxKehamilan = $bumil->kehamilans()->max('kehamilan_ke') ?? 0;
-
-        $validatedData = $request->validate([
-            'kehamilan_ke' => ['required', 'integer', 'min:'.($maxKehamilan + 1)],
-            'jarak_tahun' => ['nullable', 'integer', 'min:0'],
-            'jarak_bulan' => ['nullable', 'integer', 'min:0', 'max:11'],
-            'berat_badan_sebelum_hamil' => ['nullable', 'numeric', 'min:30.0', 'max:150.0'],
-            // TB disimpan di identitas ibu (ibu_hamils.tinggi_badan), sama seperti saat pendaftaran.
-            'tinggi_badan' => ['nullable', 'numeric', 'min:100.0', 'max:200.0'],
-            'lila_baseline' => ['nullable', 'numeric', 'min:15.0', 'max:50.0'],
-            'hpht_pendaftaran' => ['required', 'date', 'before_or_equal:today'],
-            'kepemilikan_buku_kia' => 'required|integer',
-        ], [
-            'kehamilan_ke.min' => 'Kehamilan ke- harus lebih besar dari riwayat sebelumnya ('.$maxKehamilan.').',
-        ]);
+        $validatedData = $request->validate($this->aturanKehamilanBaru($bumil), $this->pesanKehamilanBaru($bumil));
 
         try {
             $kehamilanBaru = $this->service->tambahKehamilan($bumil, $validatedData, auth()->id());
@@ -368,5 +383,43 @@ class IbuHamilController extends Controller
             'success' => true,
             'data' => IbuHamilResource::collection($overdueBumils),
         ], 200);
+    }
+
+    /**
+     * Aturan kehamilan baru (Hamil Baru & pemulihan mutasi). HPHT dibatasi sama dengan pendaftaran
+     * (maksimal 11 bulan lalu) dan harus sesudah kehamilan sebelumnya berakhir. Dulu tanpa batas
+     * bawah: HPHT salah ketik 2 tahun lalu membuat kehamilan yang langsung ditutup sistem dan ikut
+     * S bumil surut ~12 bulan, atau tumpang-tindih dengan kehamilan sebelumnya.
+     */
+    private function aturanKehamilanBaru(IbuHamil $bumil): array
+    {
+        $maxKehamilan = $bumil->kehamilans()->max('kehamilan_ke') ?? 0;
+        $selesaiTerakhir = $bumil->kehamilans()->whereNotNull('tanggal_selesai')->max('tanggal_selesai');
+
+        return [
+            'kehamilan_ke' => ['required', 'integer', 'min:'.($maxKehamilan + 1)],
+            'jarak_tahun' => ['nullable', 'integer', 'min:0'],
+            'jarak_bulan' => ['nullable', 'integer', 'min:0', 'max:11'],
+            'berat_badan_sebelum_hamil' => ['nullable', 'numeric', 'min:30.0', 'max:150.0'],
+            // TB disimpan di identitas ibu (ibu_hamils.tinggi_badan), sama seperti saat pendaftaran.
+            'tinggi_badan' => ['nullable', 'numeric', 'min:100.0', 'max:200.0'],
+            'lila_baseline' => ['nullable', 'numeric', 'min:15.0', 'max:50.0'],
+            'hpht_pendaftaran' => array_values(array_filter([
+                'required', 'date', 'before_or_equal:today', 'after_or_equal:-11 months',
+                $selesaiTerakhir ? 'after:'.\Carbon\Carbon::parse($selesaiTerakhir)->toDateString() : null,
+            ])),
+            'kepemilikan_buku_kia' => 'required|integer',
+        ];
+    }
+
+    private function pesanKehamilanBaru(IbuHamil $bumil): array
+    {
+        $maxKehamilan = $bumil->kehamilans()->max('kehamilan_ke') ?? 0;
+
+        return [
+            'kehamilan_ke.min' => 'Kehamilan ke- harus lebih besar dari riwayat sebelumnya ('.$maxKehamilan.').',
+            'hpht_pendaftaran.after_or_equal' => 'HPHT paling lama 11 bulan yang lalu.',
+            'hpht_pendaftaran.after' => 'HPHT harus sesudah tanggal berakhirnya kehamilan sebelumnya.',
+        ];
     }
 }

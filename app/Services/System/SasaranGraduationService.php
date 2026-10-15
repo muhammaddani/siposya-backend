@@ -35,6 +35,7 @@ class SasaranGraduationService
 
         $count = 0;
         foreach ($balitaLulus as $balita) {
+            $balita->forceFill(['alasan_hapus' => 'lulus'])->save();
             $balita->delete(); // Soft Delete
             $count++;
         }

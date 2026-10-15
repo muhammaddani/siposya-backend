@@ -82,6 +82,66 @@ class SasaranCheckController extends Controller
         ], 200);
     }
 
+    /**
+     * Cek Kemungkinan Data Dobel
+     *
+     * <aside class="notice">Hak Akses: <b>Bidan, Kader</b></aside>
+     *
+     * Dipanggil FE sebelum mendaftarkan sasaran baru. Sasaran AKTIF dengan identitas yang sama
+     * (balita: tanggal lahir + NIK ibu; ibu hamil: nama + tanggal lahir) tetapi NIK berbeda
+     * kemungkinan anak/ibu yang sama (mis. dulu didaftarkan dengan NIK sementara). Petugas
+     * disarankan memperbarui NIK data lama agar riwayatnya tetap utuh. Identitas di luar
+     * posyandu user disamarkan.
+     *
+     * @queryParam tipe string required balita atau ibu_hamil. Example: balita
+     * @queryParam nik string NIK yang akan didaftarkan (dikecualikan dari hasil). Example: 1301021234567890
+     * @queryParam tgl_lahir date Tanggal lahir balita / ibu. Example: 2025-01-15
+     * @queryParam nik_ortu string NIK ibu (khusus balita). Example: 1301024107950001
+     * @queryParam nama string Nama ibu (khusus ibu hamil). Example: Siti Aminah
+     */
+    public function checkDuplikat(\Illuminate\Http\Request $request)
+    {
+        $data = $request->validate([
+            'tipe' => 'required|in:balita,ibu_hamil',
+            'nik' => 'nullable|string|max:16',
+            'tgl_lahir' => 'required|date',
+            'nik_ortu' => 'required_if:tipe,balita|nullable|string|max:16',
+            'nama' => 'required_if:tipe,ibu_hamil|nullable|string|max:255',
+        ]);
+
+        if ($data['tipe'] === 'balita') {
+            $kandidat = Balita::withoutGlobalScope('posyandu_tenant')->with('posyandu:id,nama_posyandu')
+                ->whereDate('tgl_lahir', $data['tgl_lahir'])->where('nik_ortu', $data['nik_ortu'])
+                ->when($data['nik'] ?? null, fn ($q, $nik) => $q->where('nik', '!=', $nik))
+                ->limit(5)->get()->map(fn ($b) => [$b, $b->nama_anak, $b->tgl_lahir]);
+        } else {
+            $kandidat = IbuHamil::withoutGlobalScope('posyandu_tenant')->with('posyandu:id,nama_posyandu')
+                ->whereDate('tanggal_lahir', $data['tgl_lahir'])
+                ->whereRaw('LOWER(TRIM(nama_ibu)) = ?', [mb_strtolower(trim($data['nama']))])
+                ->when($data['nik'] ?? null, fn ($q, $nik) => $q->where('nik', '!=', $nik))
+                ->limit(5)->get()->map(fn ($i) => [$i, $i->nama_ibu, $i->tanggal_lahir]);
+        }
+
+        $posyanduUser = auth()->user()->posyandus->pluck('id')->all();
+
+        return response()->json([
+            'success' => true,
+            'data' => $kandidat->map(function ($k) use ($posyanduUser) {
+                [$sasaran, $nama, $tglLahir] = $k;
+                $milikSendiri = in_array($sasaran->posyandu_id, $posyanduUser);
+
+                return [
+                    'id' => $milikSendiri ? $sasaran->id : null,
+                    'milik_sendiri' => $milikSendiri,
+                    'nama' => $milikSendiri ? $nama : $this->samarkanNama($nama),
+                    'tgl_lahir' => \Carbon\Carbon::parse($tglLahir)->toDateString(),
+                    'nama_posyandu' => $milikSendiri ? $sasaran->posyandu?->nama_posyandu : null,
+                    'nik_akhir' => $milikSendiri ? substr((string) $sasaran->nik, -4) : null,
+                ];
+            })->values(),
+        ]);
+    }
+
     /** "Siti Aminah" -> "S*** A***" */
     private function samarkanNama(?string $nama): string
     {

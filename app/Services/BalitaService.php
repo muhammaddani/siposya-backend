@@ -45,17 +45,17 @@ class BalitaService
 
         if (! empty($filters['age_range'])) {
             $range = $filters['age_range'];
-            $now = now();
+            // Batas lahir untuk umur bulan penuh hari ini (tanpa overflow akhir bulan: 31 Agustus
+            // dikurangi 6 bulan = 28 Februari, bukan 3 Maret), sama dengan calculateAgeInMonths FE.
+            $lahir = fn (int $bulan) => now()->startOfDay()->subMonthsNoOverflow($bulan)->toDateString();
             if ($range === '6-23') {
-                $query->where('tgl_lahir', '<=', $now->copy()->subMonths(6))
-                    ->where('tgl_lahir', '>', $now->copy()->subMonths(24));
+                $query->whereDate('tgl_lahir', '<=', $lahir(6))->whereDate('tgl_lahir', '>', $lahir(24));
             } elseif ($range === '12-23') {
-                $query->where('tgl_lahir', '<=', $now->copy()->subMonths(12))
-                    ->where('tgl_lahir', '>', $now->copy()->subMonths(24));
+                $query->whereDate('tgl_lahir', '<=', $lahir(12))->whereDate('tgl_lahir', '>', $lahir(24));
             } elseif ($range === '>23') {
-                $query->where('tgl_lahir', '<=', $now->copy()->subMonths(24));
+                $query->whereDate('tgl_lahir', '<=', $lahir(24));
             } elseif ($range === '0-5') {
-                $query->where('tgl_lahir', '>', $now->copy()->subMonths(6));
+                $query->whereDate('tgl_lahir', '>', $lahir(6));
             }
         }
 
