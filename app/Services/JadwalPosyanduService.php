@@ -31,8 +31,8 @@ class JadwalPosyanduService
             $query->where(function ($q) use ($user) {
                 $q->whereHas('petugas', function ($q2) use ($user) {
                     $q2->where('users.id', $user->id);
-                })->orWhereHas('jadwalMonitoringMpasi.petugas', function ($q3) use ($user) {
-                    $q3->where('users.id', $user->id);
+                })->orWhereHas('jadwalMonitoringMpasi', function ($m) use ($user) {
+                    $m->where('status_acc', 'disetujui')->whereHas('petugas', fn ($q3) => $q3->where('users.id', $user->id));
                 });
             });
         } elseif ($user->isLocalRole()) {
@@ -64,8 +64,8 @@ class JadwalPosyanduService
             $query->where(function ($q) use ($user) {
                 $q->whereHas('petugas', function ($q2) use ($user) {
                     $q2->where('users.id', $user->id);
-                })->orWhereHas('jadwalMonitoringMpasi.petugas', function ($q3) use ($user) {
-                    $q3->where('users.id', $user->id);
+                })->orWhereHas('jadwalMonitoringMpasi', function ($m) use ($user) {
+                    $m->where('status_acc', 'disetujui')->whereHas('petugas', fn ($q3) => $q3->where('users.id', $user->id));
                 });
             });
         }
@@ -124,7 +124,8 @@ class JadwalPosyanduService
 
         $query = User::whereIn('id', $petugas)
             ->whereHas('jadwalPosyandus', function ($q) use ($tanggal, $ignoreJadwalId) {
-                $q->whereDate('tanggal_sesi', $tanggal->format('Y-m-d'));
+                // Jadwal yang ditolak tidak lagi memakai petugasnya.
+                $q->whereDate('tanggal_sesi', $tanggal->format('Y-m-d'))->where('jadwal_posyandus.status_acc', '!=', 'ditolak');
                 if ($ignoreJadwalId) {
                     $q->where('jadwal_posyandus.id', '!=', $ignoreJadwalId);
                 }
@@ -165,7 +166,7 @@ class JadwalPosyanduService
         if ($jadwal->status !== 'terjadwal') {
             throw new \Exception('Tidak dapat mengubah jadwal yang sudah aktif atau selesai.');
         }
-        
+
         if ($jadwal->status_acc === 'disetujui') {
             throw new \Exception('Tidak dapat mengubah jadwal yang telah disetujui oleh Kepala Puskesmas.');
         }
@@ -315,6 +316,12 @@ class JadwalPosyanduService
             throw new \Exception('Sesi untuk Posyandu ini sudah aktif.', 400);
         }
 
+        $sesiLamaAktif = JadwalPosyandu::where('posyandu_id', $posyanduId)->where('status', 'aktif')
+            ->whereKeyNot($session->id)->orderBy('tanggal_sesi')->first();
+        if ($sesiLamaAktif) {
+            throw new \Exception('Sesi tanggal '.Carbon::parse($sesiLamaAktif->tanggal_sesi)->translatedFormat('d F Y').' di Posyandu ini belum ditutup. Tutup sesi tersebut terlebih dahulu.', 422);
+        }
+
         if ($session->status === 'selesai') {
             DB::beginTransaction();
             try {
@@ -359,19 +366,20 @@ class JadwalPosyanduService
 
         $session = JadwalPosyandu::where('posyandu_id', $posyanduId)
             ->where('status', 'aktif')
+            ->orderByDesc('tanggal_sesi')
             ->first();
 
         if (! $session) {
             throw new \Exception('Tidak ada sesi aktif untuk ditutup.', 404);
         }
 
-        $activeBalita = KunjunganBalita::where('jadwal_posyandu_id', $session->id)
+        $activeBalita = KunjunganBalita::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
             ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])->count();
 
-        $activeBumil = KunjunganBumil::where('jadwal_posyandu_id', $session->id)
+        $activeBumil = KunjunganBumil::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
             ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])->count();
 
-        $activeNifas = KunjunganNifas::where('jadwal_posyandu_id', $session->id)
+        $activeNifas = KunjunganNifas::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
             ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])->count();
 
         $totalActive = $activeBalita + $activeBumil + $activeNifas;
@@ -386,21 +394,21 @@ class JadwalPosyanduService
         DB::beginTransaction();
         try {
             if ($totalActive > 0 && $force) {
-                KunjunganBalita::where('jadwal_posyandu_id', $session->id)
+                KunjunganBalita::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->update([
                         'status_pelayanan' => 'mangkir',
                         'jenis_kunjungan' => null,
                     ]);
 
-                KunjunganBumil::where('jadwal_posyandu_id', $session->id)
+                KunjunganBumil::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->update([
                         'status_pelayanan' => 'mangkir',
                         'jenis_kunjungan' => null,
                     ]);
 
-                KunjunganNifas::where('jadwal_posyandu_id', $session->id)
+                KunjunganNifas::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->update([
                         'status_pelayanan' => 'mangkir',
@@ -434,7 +442,7 @@ class JadwalPosyanduService
         foreach ($jadwals as $session) {
             DB::beginTransaction();
             try {
-                $balitas = KunjunganBalita::where('jadwal_posyandu_id', $session->id)
+                $balitas = KunjunganBalita::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->get();
                 foreach ($balitas as $k) {
@@ -444,7 +452,7 @@ class JadwalPosyanduService
                     ]);
                 }
 
-                $bumils = KunjunganBumil::where('jadwal_posyandu_id', $session->id)
+                $bumils = KunjunganBumil::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->get();
                 foreach ($bumils as $k) {
@@ -454,7 +462,7 @@ class JadwalPosyanduService
                     ]);
                 }
 
-                $nifas = KunjunganNifas::where('jadwal_posyandu_id', $session->id)
+                $nifas = KunjunganNifas::where('jadwal_posyandu_id', $session->id)->bukanKunjunganRumah()
                     ->whereNotIn('status_pelayanan', ['selesai', 'mangkir'])
                     ->get();
                 foreach ($nifas as $k) {
@@ -495,7 +503,7 @@ class JadwalPosyanduService
                 ->whereMonth('tgl_kunjungan', $targetMonth)
                 ->whereYear('tgl_kunjungan', $targetYear)
                 ->get();
-            
+
             foreach ($balitas as $k) {
                 if (empty($k->kader_pengukur_id)) {
                     $k->update(['status_pelayanan' => 'mangkir', 'jenis_kunjungan' => null]);
@@ -510,7 +518,7 @@ class JadwalPosyanduService
                 ->whereMonth('tanggal_anc', $targetMonth)
                 ->whereYear('tanggal_anc', $targetYear)
                 ->get();
-            
+
             foreach ($bumils as $k) {
                 if (empty($k->kader_pengukur_id)) {
                     $k->update(['status_pelayanan' => 'mangkir', 'jenis_kunjungan' => null]);
@@ -525,7 +533,7 @@ class JadwalPosyanduService
                 ->whereMonth('tanggal_kunjungan', $targetMonth)
                 ->whereYear('tanggal_kunjungan', $targetYear)
                 ->get();
-            
+
             foreach ($nifas as $k) {
                 if (empty($k->kader_pengukur_id)) {
                     $k->update(['status_pelayanan' => 'mangkir', 'jenis_kunjungan' => null]);

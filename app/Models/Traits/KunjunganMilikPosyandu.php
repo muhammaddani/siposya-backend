@@ -17,6 +17,14 @@ use App\Models\JadwalPosyandu;
 trait KunjunganMilikPosyandu
 {
     /** Kunjungan yang terjadi di sesi milik posyandu-posyandu ini. */
+    /** Kunjungan sesi (bukan kunjungan rumah/sweeping yang berjalan sampai akhir bulan). */
+    public function scopeBukanKunjunganRumah($query)
+    {
+        $kolom = $query->qualifyColumn('jenis_kunjungan');
+
+        return $query->where(fn ($q) => $q->whereNull($kolom)->orWhere($kolom, '!=', 'kunjungan_rumah'));
+    }
+
     public function scopeMilikPosyandu($query, array $posyanduIds)
     {
         return $query->whereIn($query->qualifyColumn('jadwal_posyandu_id'), function ($sub) use ($posyanduIds) {

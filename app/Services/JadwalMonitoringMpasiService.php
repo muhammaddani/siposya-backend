@@ -165,6 +165,10 @@ class JadwalMonitoringMpasiService
             if ($existingApproved) {
                 throw new \Exception("Sudah ada jadwal MPASI lain yang DISETUJUI untuk Posyandu ini di Triwulan $quarter Tahun $year. Anda tidak dapat menyetujui jadwal ganda.", 422);
             }
+
+            // Tanggal induk bisa berubah setelah penugasan dibuat: petugas gizi tidak boleh terjadwal
+            // monitoring di dua posyandu pada hari yang sama.
+            $this->checkBentrokPetugas($jadwal->petugas()->pluck('users.id')->all(), $tanggal, $jadwal->id);
         }
 
         $jadwal->update([
@@ -187,6 +191,8 @@ class JadwalMonitoringMpasiService
                 if ($ignoreJadwalId) {
                     $q->where('jadwal_monitoring_mpasis.id', '!=', $ignoreJadwalId);
                 }
+                // Jadwal MPASI yang ditolak tidak lagi memakai petugasnya.
+                $q->where('jadwal_monitoring_mpasis.status_acc', '!=', 'ditolak');
                 $q->whereHas('jadwalPosyandu', function ($sub) use ($tanggal) {
                     $sub->whereDate('tanggal_sesi', Carbon::parse($tanggal)->format('Y-m-d'));
                 });
