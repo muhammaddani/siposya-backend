@@ -205,8 +205,8 @@ class DashboardSasaranTest extends TestCase
 
     public function test_datang_ke_dua_posyandu_dihitung_di_posyandu_kunjungan_terakhir()
     {
-        // Dilayani di A (10 Agu), pindah, lalu dilayani di B (25 Agu): S di B saja.
-        // Kunjungan di A tetap menjadi D milik A (pengecualian yang disepakati: D tanpa S).
+        // Dilayani di A (10 Agu), pindah, lalu dilayani di B (25 Agu): S dan D di B saja
+        // (keputusan pengguna 2026-10-15: D mengikuti penempatan S; dulu D tetap dihitung di A).
         [$posyanduB, $sesiB] = $this->posyanduLain('2026-08-25');
         $anak = $this->balita('2025-01-01');
         $this->datang($anak, $this->sesiA());
@@ -215,8 +215,28 @@ class DashboardSasaranTest extends TestCase
 
         $kinerjaA = $this->kinerja($this->posyandu->id)['balita'];
         $this->assertSame(0, $kinerjaA['sasaran_s']);
-        $this->assertSame(1, $kinerjaA['datang_d']);
-        $this->assertSame(1, $this->kinerja($posyanduB->id)['balita']['sasaran_s']);
+        $this->assertSame(0, $kinerjaA['datang_d']);
+        $kinerjaB = $this->kinerja($posyanduB->id)['balita'];
+        $this->assertSame(1, $kinerjaB['sasaran_s']);
+        $this->assertSame(1, $kinerjaB['datang_d']);
+    }
+
+    public function test_kunjungan_sasaran_yang_dihapus_sesudahnya_tetap_dihitung_kecuali_data_dobel()
+    {
+        // D dulu membuang sasaran yang dihapus s.d. akhir bulan, padahal S menghitungnya.
+        $pindah = $this->balita('2025-01-01');
+        $meninggal = $this->balita('2025-02-01');
+        $dobel = $this->balita('2025-03-01');
+        foreach ([$pindah, $meninggal, $dobel] as $anak) {
+            $this->datang($anak, $this->sesiA());
+        }
+        foreach ([[$pindah, 'pindah'], [$meninggal, 'meninggal'], [$dobel, 'dobel']] as [$anak, $alasan]) {
+            $anak->forceFill(['alasan_hapus' => $alasan, 'deleted_at' => '2026-08-20 10:00:00'])->saveQuietly();
+        }
+
+        $kinerja = $this->kinerja($this->posyandu->id)['balita'];
+        $this->assertSame(2, $kinerja['sasaran_s']);
+        $this->assertSame(2, $kinerja['datang_d']);
     }
 
     public function test_statistik_sasaran_memakai_definisi_yang_sama()

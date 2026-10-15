@@ -39,7 +39,9 @@ class BalitaMpasiExport extends StringValueBinder implements FromQuery, ShouldAu
                 $q->withTrashed();
             }])
             ->whereMonth('tanggal_monitoring', $this->bulan)
-            ->whereYear('tanggal_monitoring', $this->tahun);
+            ->whereYear('tanggal_monitoring', $this->tahun)
+            // Data dobel tidak diekspor.
+            ->whereHas('balita', fn ($q) => $q->withTrashed()->withoutGlobalScope('posyandu_tenant')->where(fn ($w) => $w->whereNull('alasan_hapus')->orWhere('alasan_hapus', '!=', 'dobel')));
 
         // Filter berdasarkan posyandu_id jika parameter tersebut ada
         if ($this->posyanduId) {

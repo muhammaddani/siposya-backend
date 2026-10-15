@@ -37,7 +37,10 @@ class BalitaIdentitasExport extends StringValueBinder implements FromQuery, Shou
         $query = Balita::withTrashed()
             ->whereMonth('created_at', $this->bulan)
             ->whereYear('created_at', $this->tahun)
-            ->belumDihapusPadaAkhirBulan($this->bulan, $this->tahun);
+            ->belumDihapusPadaAkhirBulan($this->bulan, $this->tahun)
+            // Masih terdaftar pada akhir bulan (yang dipulihkan belakangan tidak masuk surut) & bukan data dobel.
+            ->terdaftarPadaTanggal(\Carbon\Carbon::createFromDate((int) $this->tahun, (int) $this->bulan, 1)->endOfMonth())
+            ->where(fn ($w) => $w->whereNull('alasan_hapus')->orWhere('alasan_hapus', '!=', 'dobel'));
 
         // Posyandu PENDAFTARAN (baris riwayat pertama), bukan posyandu saat ini: ekspor ulang bulan
         // lama tidak berubah walaupun sasaran kemudian dimutasi. Akses ke posyandu sudah divalidasi

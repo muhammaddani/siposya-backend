@@ -34,6 +34,8 @@ class IdentitasExportQueryTest extends TestCase
     private function terdaftarMaret($model, ?string $dihapusPada)
     {
         $model->forceFill(['created_at' => Carbon::parse('2026-03-05 09:00:00')])->saveQuietly();
+        // Riwayat keanggotaan dimulai pada tanggal pendaftaran (seperti di produksi).
+        $model->riwayatPosyandu()->update(['mulai' => '2026-03-05']);
         if ($dihapusPada) {
             $model->forceFill(['deleted_at' => Carbon::parse($dihapusPada)])->saveQuietly();
         }

@@ -120,7 +120,7 @@ class AuditLogController extends Controller
         if ($request->has('keyword') && ! empty($request->keyword)) {
             $keyword = strtolower($request->keyword);
             $likeOperator = \DB::connection()->getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
-            
+
             $query->where(function ($q) use ($keyword, $likeOperator) {
                 $q->where('description', $likeOperator, "%{$keyword}%")
                     ->orWhere('properties', $likeOperator, "%{$keyword}%");
@@ -161,7 +161,8 @@ class AuditLogController extends Controller
         $fallbackName = $attr['nama_anak'] ?? $old['nama_anak'] ??
                         $attr['nama_ibu'] ?? $old['nama_ibu'] ??
                         $attr['nama_lengkap'] ?? $old['nama_lengkap'] ??
-                        $attr['nama_posyandu'] ?? $old['nama_posyandu'] ?? 
+                        $attr['nama_posyandu'] ?? $old['nama_posyandu'] ??
+                        $attr['nama_nagari'] ?? $old['nama_nagari'] ??
                         $attr['nama'] ?? $old['nama'] ?? null;
 
         $fallbackNik = $attr['nik'] ?? $old['nik'] ?? null;
@@ -192,7 +193,7 @@ class AuditLogController extends Controller
             } elseif ($modelType === 'posyandu') {
                 $identity = $log->subject->nama_posyandu;
             } elseif ($modelType === 'nagari') {
-                $identity = $log->subject->nama;
+                $identity = $log->subject->nama_nagari;
             } elseif ($modelType === 'jadwal-posyandu') {
                 $posyandu = $log->subject->posyandu;
                 $identity = ($posyandu ? $posyandu->nama_posyandu : 'Posyandu').' - '.($log->subject->tanggal_sesi ? $log->subject->tanggal_sesi->format('Y-m-d') : '-');

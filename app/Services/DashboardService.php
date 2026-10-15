@@ -72,6 +72,22 @@ class DashboardService
      */
     private function hitungSasaranPerPosyandu(string $kategori, int $bulan, int $tahun, array $acuan, string $akhirBulan): array
     {
+        $jumlah = [];
+        foreach ($this->penempatanSasaran($kategori, $bulan, $tahun, $acuan, $akhirBulan) as $posyanduId) {
+            $jumlah[$posyanduId] = ($jumlah[$posyanduId] ?? 0) + 1;
+        }
+
+        return $jumlah;
+    }
+
+    /**
+     * Penempatan sasaran bulan itu: sasaran_id => posyandu_id, hanya sasaran yang memenuhi syarat
+     * (dasar S dan D). Aturannya dijelaskan di hitungSasaranPerPosyandu.
+     *
+     * @return array<int, int>
+     */
+    private function penempatanSasaran(string $kategori, int $bulan, int $tahun, array $acuan, string $akhirBulan): array
+    {
         [$modelClass, $syarat] = match ($kategori) {
             'balita' => [Balita::class, $this->syaratBalita()],
             'bumil' => [IbuHamil::class, $this->syaratBumil()],
@@ -112,13 +128,63 @@ class DashboardService
             })
             ->pluck("{$tabel}.id");
 
-        $jumlah = [];
+        $penempatan = [];
         foreach ($memenuhi as $sasaranId) {
-            $posyanduId = $posyanduSasaran[$sasaranId];
-            $jumlah[$posyanduId] = ($jumlah[$posyanduId] ?? 0) + 1;
+            $penempatan[(int) $sasaranId] = $posyanduSasaran[$sasaranId];
+        }
+
+        return $penempatan;
+    }
+
+    /**
+     * D per posyandu dengan penempatan yang SAMA dengan S (keputusan pengguna): sasaran dihitung
+     * datang di posyandu penempatannya bila punya kunjungan SELESAI di posyandu itu bulan ini.
+     * Anak yang dilayani di A lalu di B pada bulan yang sama dihitung di B saja, sehingga D/S per
+     * posyandu tidak melebihi 100%. Kunjungan sasaran yang dihapus SESUDAHNYA (pindah, meninggal)
+     * tetap dihitung, karena kunjungannya memang terjadi; data dobel tidak pernah dihitung (syarat).
+     *
+     * @param  array<int, int>  $penempatan  sasaran_id => posyandu_id
+     * @return array<int, int> posyandu_id => jumlah
+     */
+    private function hitungDatangPerPosyandu(string $kategori, int $bulan, int $tahun, array $penempatan): array
+    {
+        [$query, $kolomSasaran, $kolomTanggal] = $this->kunjunganKategori($kategori);
+        $tabel = $query->getModel()->getTable();
+
+        $selesai = [];
+        $query->withoutGlobalScope('posyandu_tenant')
+            ->join('jadwal_posyandus as jp', 'jp.id', '=', "{$tabel}.jadwal_posyandu_id")
+            ->where("{$tabel}.status_pelayanan", 'selesai')
+            ->whereMonth($kolomTanggal, $bulan)
+            ->whereYear($kolomTanggal, $tahun)
+            ->toBase()
+            ->get(["{$kolomSasaran} as sasaran_id", 'jp.posyandu_id as posyandu_id'])
+            ->each(function ($k) use (&$selesai) {
+                $selesai[(int) $k->sasaran_id][(int) $k->posyandu_id] = true;
+            });
+
+        $jumlah = [];
+        foreach ($penempatan as $sasaranId => $posyanduId) {
+            if (isset($selesai[$sasaranId][$posyanduId])) {
+                $jumlah[$posyanduId] = ($jumlah[$posyanduId] ?? 0) + 1;
+            }
         }
 
         return $jumlah;
+    }
+
+    /** [query kunjungan, kolom id sasaran, kolom tanggal] per kategori (nifas: sasaran = ibu). */
+    private function kunjunganKategori(string $kategori): array
+    {
+        return match ($kategori) {
+            'balita' => [KunjunganBalita::query(), 'kunjungan_balitas.balita_id', 'kunjungan_balitas.tgl_kunjungan'],
+            'bumil' => [KunjunganBumil::query(), 'kunjungan_bumils.ibu_hamil_id', 'kunjungan_bumils.tanggal_anc'],
+            'nifas' => [
+                KunjunganNifas::query()->join('kehamilans as kh', 'kh.id', '=', 'kunjungan_nifas.kehamilan_id'),
+                'kh.ibu_hamil_id',
+                'kunjungan_nifas.tanggal_kunjungan',
+            ],
+        };
     }
 
     /** sasaran_id => posyandu_id tempat sasaran tercatat pada tanggal (riwayat keanggotaan). */
@@ -137,15 +203,7 @@ class DashboardService
      */
     private function posyanduKunjunganTerakhir(string $kategori, int $bulan, int $tahun): array
     {
-        [$query, $kolomSasaran, $kolomTanggal] = match ($kategori) {
-            'balita' => [KunjunganBalita::query(), 'kunjungan_balitas.balita_id', 'kunjungan_balitas.tgl_kunjungan'],
-            'bumil' => [KunjunganBumil::query(), 'kunjungan_bumils.ibu_hamil_id', 'kunjungan_bumils.tanggal_anc'],
-            'nifas' => [
-                KunjunganNifas::query()->join('kehamilans as kh', 'kh.id', '=', 'kunjungan_nifas.kehamilan_id'),
-                'kh.ibu_hamil_id',
-                'kunjungan_nifas.tanggal_kunjungan',
-            ],
-        };
+        [$query, $kolomSasaran, $kolomTanggal] = $this->kunjunganKategori($kategori);
         $tabel = $query->getModel()->getTable();
 
         $terakhir = [];
@@ -200,20 +258,28 @@ class DashboardService
         return $query->where(fn ($q) => $q->whereNull($kolom)->orWhereDate($kolom, '>', $tanggal));
     }
 
+    /** Sasaran yang dihapus sebagai data dobel tidak pernah dihitung (bulan mana pun). */
+    private function bukanDobel($query)
+    {
+        $kolom = $query->qualifyColumn('alasan_hapus');
+
+        return $query->where(fn ($q) => $q->whereNull($kolom)->orWhere($kolom, '!=', 'dobel'));
+    }
+
     private function syaratBalita(): callable
     {
-        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)->sasaranPadaTanggal($tgl);
+        return fn ($q, string $tgl) => $this->bukanDobel($this->belumDihapusPada($q, $tgl))->sasaranPadaTanggal($tgl);
     }
 
     private function syaratBumil(): callable
     {
-        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)
+        return fn ($q, string $tgl) => $this->bukanDobel($this->belumDihapusPada($q, $tgl))
             ->whereHas('kehamilans', fn ($k) => $this->belumDihapusPada($k->withTrashed(), $tgl)->berlangsungPada($tgl));
     }
 
     private function syaratNifas(): callable
     {
-        return fn ($q, string $tgl) => $this->belumDihapusPada($q, $tgl)
+        return fn ($q, string $tgl) => $this->bukanDobel($this->belumDihapusPada($q, $tgl))
             ->whereHas('kehamilans', fn ($k) => $this->belumDihapusPada($k->withTrashed(), $tgl)->nifasPada($tgl));
     }
 
@@ -222,8 +288,8 @@ class DashboardService
      */
     public function getKinerjaPosyandu(array $filters, $user): array
     {
-        $bulan = $filters['bulan'] ?? now()->month;
-        $tahun = $filters['tahun'] ?? now()->year;
+        $bulan = (int) ($filters['bulan'] ?? now()->month);
+        $tahun = (int) ($filters['tahun'] ?? now()->year);
 
         $isGlobal = $user->isGlobalRole();
         $posyanduId = $filters['posyandu_id'] ?? null;
@@ -241,115 +307,35 @@ class DashboardService
             }
         }
 
-        // ==========================================
-        // MENGHITUNG KINERJA BALITA (D/S)
-        // ==========================================
-        $targetDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth();
-        $acuan = $this->tanggalSesiPerPosyandu((int) $bulan, (int) $tahun);
-        $akhirBulan = $targetDate->toDateString();
-
-        // S: tiap sasaran tepat sekali per bulan (lihat hitungSasaranPerPosyandu).
+        $acuan = $this->tanggalSesiPerPosyandu($bulan, $tahun);
+        $akhirBulan = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
         $filterPosyandu = (! $isGlobal || $posyanduId) ? $posyanduIds : null;
-        $sasaranBalita = $this->totalSasaran($this->hitungSasaranPerPosyandu('balita', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
 
-        $queryDatangBalita = KunjunganBalita::whereMonth('tgl_kunjungan', $bulan)
-            ->whereYear('tgl_kunjungan', $tahun)
-            ->where('status_pelayanan', 'selesai')
-            ->whereHas('jadwalPosyandu', function ($q) use ($isGlobal, $posyanduId, $posyanduIds) {
-                if (! $isGlobal || $posyanduId) {
-                    $q->whereIn('posyandu_id', $posyanduIds);
-                }
-            })
-            ->whereHas('balita', function ($q) use ($targetDate) {
-                $q->withTrashed()
-                    ->where(function ($q2) use ($targetDate) {
-                        $q2->whereNull('deleted_at')
-                            ->orWhere('deleted_at', '>', $targetDate);
-                    });
-            });
-        $datangBalita = $queryDatangBalita->distinct('balita_id')->count('balita_id');
-        $persentaseBalita = $sasaranBalita > 0 ? round(($datangBalita / $sasaranBalita) * 100, 2) : 0;
-
-        // ==========================================
-        // MENGHITUNG KINERJA IBU HAMIL (D/S)
-        // ==========================================
-        $sasaranBumil = $this->totalSasaran($this->hitungSasaranPerPosyandu('bumil', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
-
-        $queryDatangBumil = KunjunganBumil::whereMonth('tanggal_anc', $bulan)
-            ->whereYear('tanggal_anc', $tahun)
-            ->where('status_pelayanan', 'selesai')
-            ->whereHas('jadwalPosyandu', function ($q) use ($isGlobal, $posyanduId, $posyanduIds) {
-                if (! $isGlobal || $posyanduId) {
-                    $q->whereIn('posyandu_id', $posyanduIds);
-                }
-            })
-            ->whereHas('kehamilan', function ($q) use ($targetDate) {
-                $q->withTrashed()
-                    ->where(function ($qdel) use ($targetDate) {
-                        $qdel->whereNull('deleted_at')
-                             ->orWhere('deleted_at', '>', $targetDate);
-                    });
-            })
-            ->whereHas('ibuHamil', function ($q) use ($targetDate) {
-                $q->withTrashed()
-                    ->where(function ($q2) use ($targetDate) {
-                        $q2->whereNull('deleted_at')
-                            ->orWhere('deleted_at', '>', $targetDate);
-                    });
-            });
-        $datangBumil = $queryDatangBumil->distinct('ibu_hamil_id')->count('ibu_hamil_id');
-        $persentaseBumil = $sasaranBumil > 0 ? round(($datangBumil / $sasaranBumil) * 100, 2) : 0;
-
-        // ==========================================
-        // MENGHITUNG KINERJA IBU NIFAS (D/S)
-        // ==========================================
-        $sasaranNifas = $this->totalSasaran($this->hitungSasaranPerPosyandu('nifas', (int) $bulan, (int) $tahun, $acuan, $akhirBulan), $filterPosyandu);
-
-        $queryDatangNifas = KunjunganNifas::whereMonth('tanggal_kunjungan', $bulan)
-            ->whereYear('tanggal_kunjungan', $tahun)
-            ->where('status_pelayanan', 'selesai')
-            ->whereHas('jadwalPosyandu', function ($q) use ($isGlobal, $posyanduId, $posyanduIds) {
-                if (! $isGlobal || $posyanduId) {
-                    $q->whereIn('posyandu_id', $posyanduIds);
-                }
-            })
-            ->whereHas('kehamilan', function ($q) use ($targetDate) {
-                $q->withTrashed()
-                    ->where(function ($qdel) use ($targetDate) {
-                        $qdel->whereNull('deleted_at')
-                             ->orWhere('deleted_at', '>', $targetDate);
-                    })
-                    ->whereHas('ibu', function ($q2) use ($targetDate) {
-                        $q2->withTrashed()
-                            ->where(function ($q3) use ($targetDate) {
-                                $q3->whereNull('deleted_at')
-                                    ->orWhere('deleted_at', '>', $targetDate);
-                            });
-                    });
-            });
-        $datangNifas = $queryDatangNifas->distinct('kehamilan_id')->count('kehamilan_id');
-        $persentaseNifas = $sasaranNifas > 0 ? round(($datangNifas / $sasaranNifas) * 100, 2) : 0;
+        // S & D dari penempatan yang sama: tiap sasaran tepat sekali per bulan, D selalu bagian dari S.
+        $kinerja = [];
+        foreach (['balita' => 'balita', 'ibu_hamil' => 'bumil', 'ibu_nifas' => 'nifas'] as $kunci => $kategori) {
+            $penempatan = $this->penempatanSasaran($kategori, $bulan, $tahun, $acuan, $akhirBulan);
+            $perPosyandu = [];
+            foreach ($penempatan as $pid) {
+                $perPosyandu[$pid] = ($perPosyandu[$pid] ?? 0) + 1;
+            }
+            $s = $this->totalSasaran($perPosyandu, $filterPosyandu);
+            $d = $this->totalSasaran($this->hitungDatangPerPosyandu($kategori, $bulan, $tahun, $penempatan), $filterPosyandu);
+            $kinerja[$kunci] = [
+                'sasaran_s' => $s,
+                'datang_d' => $d,
+                'persentase_kehadiran' => $s > 0 ? round(($d / $s) * 100, 2) : 0,
+            ];
+        }
 
         return [
             'periode' => [
-                'bulan' => (int) $bulan,
-                'tahun' => (int) $tahun,
+                'bulan' => $bulan,
+                'tahun' => $tahun,
             ],
-            'balita' => [
-                'sasaran_s' => $sasaranBalita,
-                'datang_d' => $datangBalita,
-                'persentase_kehadiran' => $persentaseBalita,
-            ],
-            'ibu_hamil' => [
-                'sasaran_s' => $sasaranBumil,
-                'datang_d' => $datangBumil,
-                'persentase_kehadiran' => $persentaseBumil,
-            ],
-            'ibu_nifas' => [
-                'sasaran_s' => $sasaranNifas,
-                'datang_d' => $datangNifas,
-                'persentase_kehadiran' => $persentaseNifas,
-            ],
+            'balita' => $kinerja['balita'],
+            'ibu_hamil' => $kinerja['ibu_hamil'],
+            'ibu_nifas' => $kinerja['ibu_nifas'],
         ];
     }
 }

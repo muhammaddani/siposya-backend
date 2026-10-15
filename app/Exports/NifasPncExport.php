@@ -50,7 +50,10 @@ class NifasPncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             ])
             ->whereMonth('tanggal_kunjungan', $this->bulan)
             ->whereYear('tanggal_kunjungan', $this->tahun)
-            ->where('status_pelayanan', 'selesai');
+            ->where('status_pelayanan', 'selesai')
+            ->terakhirDiBulan((int) $this->bulan, (int) $this->tahun)
+            // Data dobel tidak diekspor; ibu pindah/meninggal sesudahnya tetap.
+            ->whereHas('kehamilan', fn ($k) => $k->withTrashed()->whereHas('ibu', fn ($q) => $q->withTrashed()->withoutGlobalScope('posyandu_tenant')->where(fn ($w) => $w->whereNull('alasan_hapus')->orWhere('alasan_hapus', '!=', 'dobel'))));
 
         if ($this->posyanduId) {
             $query->whereHas('jadwalPosyandu', function ($q) {

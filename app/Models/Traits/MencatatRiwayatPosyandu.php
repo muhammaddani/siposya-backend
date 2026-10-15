@@ -83,6 +83,22 @@ trait MencatatRiwayatPosyandu
     }
 
     /**
+     * Sasaran yang tercatat sebagai anggota posyandu mana pun pada tanggal itu (baris riwayat
+     * aktif). Sasaran yang dipulihkan tidak tercatat selama masa terhapusnya.
+     */
+    public function scopeTerdaftarPadaTanggal($query, $tanggal)
+    {
+        $tabel = $this->getTable();
+        $tipe = static::class;
+        $tgl = Carbon::parse($tanggal)->toDateString();
+
+        return $query->whereExists(fn ($q) => $q->selectRaw('1')->from('riwayat_posyandu_sasaran as rpt')
+            ->whereColumn('rpt.sasaran_id', "{$tabel}.id")->where('rpt.sasaran_type', $tipe)
+            ->whereDate('rpt.mulai', '<=', $tgl)
+            ->where(fn ($w) => $w->whereNull('rpt.selesai')->orWhereDate('rpt.selesai', '>', $tgl)));
+    }
+
+    /**
      * Sasaran yang DIDAFTARKAN di posyandu ini: baris riwayat pertamanya di posyandu tersebut.
      * Untuk ekspor identitas (tidak berubah walaupun sasaran kemudian dimutasi).
      */

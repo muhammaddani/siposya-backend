@@ -48,6 +48,42 @@ trait KunjunganMilikPosyandu
         });
     }
 
+    /** Kolom sasaran kunjungan (nifas: kehamilan, satu ibu per kehamilan). */
+    public function kolomSasaranKunjungan(): string
+    {
+        return [
+            'kunjungan_balitas' => 'balita_id',
+            'kunjungan_bumils' => 'ibu_hamil_id',
+            'kunjungan_nifas' => 'kehamilan_id',
+        ][$this->getTable()];
+    }
+
+    /**
+     * Hanya kunjungan di posyandu kunjungan TERAKHIR sasaran pada bulan itu (aturan penempatan
+     * S/D, keputusan pengguna): anak yang dilayani di A lalu di B pada bulan yang sama hanya
+     * masuk ekspor B, agar tidak tercatat dua kali di e-PPGBM.
+     */
+    public function scopeTerakhirDiBulan($query, int $bulan, int $tahun)
+    {
+        $tabel = $this->getTable();
+        $sasaran = $this->kolomSasaranKunjungan();
+        $tgl = $this->kolomTanggalKunjungan();
+
+        return $query->whereNotExists(function ($q) use ($tabel, $sasaran, $tgl, $bulan, $tahun) {
+            $q->selectRaw('1')->from("{$tabel} as lain")
+                ->join('jadwal_posyandus as jp_lain', 'jp_lain.id', '=', 'lain.jadwal_posyandu_id')
+                ->join('jadwal_posyandus as jp_ini', 'jp_ini.id', '=', "{$tabel}.jadwal_posyandu_id")
+                ->whereColumn("lain.{$sasaran}", "{$tabel}.{$sasaran}")
+                ->whereNull('lain.deleted_at')
+                ->where('lain.status_pelayanan', '!=', 'mangkir')
+                ->whereColumn('jp_lain.posyandu_id', '!=', 'jp_ini.posyandu_id')
+                ->whereMonth("lain.{$tgl}", $bulan)
+                ->whereYear("lain.{$tgl}", $tahun)
+                ->where(fn ($w) => $w->whereColumn("lain.{$tgl}", '>', "{$tabel}.{$tgl}")
+                    ->orWhere(fn ($w2) => $w2->whereColumn("lain.{$tgl}", "{$tabel}.{$tgl}")->whereColumn('lain.id', '>', "{$tabel}.id")));
+        });
+    }
+
     public function kolomTanggalKunjungan(): string
     {
         return [

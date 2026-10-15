@@ -41,7 +41,10 @@ class BalitaUkurExport extends StringValueBinder implements FromQuery, ShouldAut
             }])
             ->whereMonth('tgl_kunjungan', $this->bulan)
             ->whereYear('tgl_kunjungan', $this->tahun)
-            ->where('status_pelayanan', 'selesai');
+            ->where('status_pelayanan', 'selesai')
+            ->terakhirDiBulan((int) $this->bulan, (int) $this->tahun)
+            // Data dobel tidak diekspor; sasaran pindah/meninggal sesudahnya tetap (kunjungannya terjadi).
+            ->whereHas('balita', fn ($q) => $q->withTrashed()->withoutGlobalScope('posyandu_tenant')->where(fn ($w) => $w->whereNull('alasan_hapus')->orWhere('alasan_hapus', '!=', 'dobel')));
 
         // Filter berdasarkan posyandu_id jika parameter tersebut ada
         if ($this->posyanduId) {
