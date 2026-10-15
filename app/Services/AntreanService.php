@@ -199,7 +199,8 @@ class AntreanService
         $currentYear = Carbon::now()->year;
 
         // 1. Mangkir Permanen
-        $mangkirPermanenBalita = KunjunganBalita::with('balita')
+        // Kelayakan kunjungan rumah dihitung di BE (satu sumber aturan dengan mulai-sweeping).
+        $mangkirPermanenBalita = KunjunganBalita::with(['balita', 'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScopes()])
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tgl_kunjungan', $currentMonth)
             ->whereYear('tgl_kunjungan', $currentYear)
@@ -210,11 +211,12 @@ class AntreanService
                 $balita = $k->balita;
                 $balita->kunjungan_id = $k->id;
                 $balita->is_permanen = true;
+                $balita->forceFill($k->infoKunjunganRumah());
 
                 return $balita;
             });
 
-        $mangkirPermanenBumil = KunjunganBumil::with('ibuHamil.kehamilanAktif')
+        $mangkirPermanenBumil = KunjunganBumil::with(['ibuHamil.kehamilanAktif', 'kehamilan', 'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScopes()])
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_anc', $currentMonth)
             ->whereYear('tanggal_anc', $currentYear)
@@ -225,11 +227,12 @@ class AntreanService
                 $bumil = $k->ibuHamil;
                 $bumil->kunjungan_id = $k->id;
                 $bumil->is_permanen = true;
+                $bumil->forceFill($k->infoKunjunganRumah());
 
                 return $bumil;
             });
 
-        $mangkirPermanenNifas = KunjunganNifas::with('kehamilan.ibu')
+        $mangkirPermanenNifas = KunjunganNifas::with(['kehamilan.ibu', 'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScopes()])
             ->where('status_pelayanan', 'mangkir')
             ->whereMonth('tanggal_kunjungan', $currentMonth)
             ->whereYear('tanggal_kunjungan', $currentYear)
@@ -240,6 +243,7 @@ class AntreanService
                 $bumil = $k->kehamilan->ibu;
                 $bumil->kunjungan_id = $k->id;
                 $bumil->is_permanen = true;
+                $bumil->forceFill($k->infoKunjunganRumah());
                 $bumil->setRelation('kehamilans', collect([$k->kehamilan]));
 
                 return $bumil;

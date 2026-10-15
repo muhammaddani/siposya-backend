@@ -287,6 +287,10 @@ class IbuHamilService
                 throw new \Exception('Tanggal selesai tidak boleh sebelum HPHT kehamilan ('.$kehamilanAktif->hpht->format('d-m-Y').').', 422);
             }
 
+            if ($anc = $kehamilanAktif->kunjunganAncSesudah($data['tanggal_selesai'])) {
+                throw new \Exception('Ada kunjungan ANC tanggal '.$anc->translatedFormat('d M Y').' sesudah tanggal yang diisi. Periksa kembali tanggal persalinan/keguguran, atau minta bidan merevisi kunjungan tersebut.', 422);
+            }
+
             $updateData = [
                 'status' => $data['status'],
                 'tanggal_selesai' => $data['tanggal_selesai'],

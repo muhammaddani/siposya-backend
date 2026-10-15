@@ -65,6 +65,31 @@ class Kehamilan extends Model
             });
     }
 
+    /** Sama dengan scopeBerlangsungPada, untuk record yang sudah dimuat. */
+    public function berlangsungPadaTanggal($tanggal): bool
+    {
+        $tgl = Carbon::parse($tanggal)->startOfDay();
+        if (! $this->hpht || Carbon::parse($this->hpht)->startOfDay()->gt($tgl)) {
+            return false;
+        }
+
+        return $this->status === 'aktif'
+            || (in_array($this->status, ['selesai', 'keguguran', 'lost_to_follow_up'], true)
+                && $this->tanggal_selesai && Carbon::parse($this->tanggal_selesai)->startOfDay()->gt($tgl));
+    }
+
+    /** Sama dengan scopeNifasPada, untuk record yang sudah dimuat. */
+    public function nifasPadaTanggal($tanggal): bool
+    {
+        $tgl = Carbon::parse($tanggal)->startOfDay();
+        if ($this->status !== 'selesai' || ! $this->tanggal_selesai) {
+            return false;
+        }
+        $lahir = Carbon::parse($this->tanggal_selesai)->startOfDay();
+
+        return $lahir->lte($tgl) && $lahir->gte($tgl->copy()->subDays(42));
+    }
+
     /** Masa nifas pada tanggal kegiatan: persalinan (status selesai) 0-42 hari sebelumnya. */
     public function scopeNifasPada($query, $tanggal)
     {
@@ -80,6 +105,21 @@ class Kehamilan extends Model
         // Tanpa filter tenant: akses ke kehamilan selalu lewat induk yang sudah terotorisasi
         // (ibu atau kunjungan milik posyandu).
         return $this->belongsTo(IbuHamil::class, 'ibu_hamil_id')->withTrashed()->withoutGlobalScope('posyandu_tenant');
+    }
+
+    /**
+     * Tanggal kunjungan ANC terakhir yang benar-benar dilayani (bukan mangkir) SESUDAH tanggal itu,
+     * atau null. Kehamilan tidak boleh ditutup per tanggal sebelum kunjungan ANC yang sudah
+     * terjadi: dulu persalinan yang dicatat belakangan dengan tanggal lebih awal meninggalkan
+     * kunjungan ANC sesudah melahirkan (ikut D bumil & ekspor ANC).
+     */
+    public function kunjunganAncSesudah($tanggal): ?Carbon
+    {
+        $terakhir = $this->kunjungans()->where('status_pelayanan', '!=', 'mangkir')
+            ->whereDate('tanggal_anc', '>', Carbon::parse($tanggal)->toDateString())
+            ->max('tanggal_anc');
+
+        return $terakhir ? Carbon::parse($terakhir) : null;
     }
 
     public function kunjungans(): HasMany

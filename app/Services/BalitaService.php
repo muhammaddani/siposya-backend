@@ -178,7 +178,11 @@ class BalitaService
             $lahirSetelahHpht = $kehamilanAktif?->hpht
                 && Carbon::parse($balita->tgl_lahir)->gte($kehamilanAktif->hpht);
 
-            if ($kehamilanAktif && $lahirSetelahHpht) {
+            // Ada kunjungan ANC sesudah tanggal lahir bayi: datanya bertentangan, jadi kehamilan tidak
+            // ditutup otomatis (bidan menutupnya manual setelah memeriksa). Pendaftaran bayi tetap jalan.
+            $tanpaAncSesudahLahir = $kehamilanAktif && ! $kehamilanAktif->kunjunganAncSesudah($balita->tgl_lahir);
+
+            if ($kehamilanAktif && $lahirSetelahHpht && $tanpaAncSesudahLahir) {
                 $kehamilanAktif->update([
                     'status' => 'selesai',
                     'tanggal_selesai' => $balita->tgl_lahir,

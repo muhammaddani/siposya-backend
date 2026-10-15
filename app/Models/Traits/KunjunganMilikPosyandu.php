@@ -3,7 +3,6 @@
 namespace App\Models\Traits;
 
 use App\Models\JadwalPosyandu;
-use App\Models\Kehamilan;
 use Carbon\Carbon;
 
 /**
@@ -103,7 +102,9 @@ trait KunjunganMilikPosyandu
     public function alasanTidakBisaSweeping(): ?string
     {
         $hariIni = Carbon::today();
-        $tanggalSesi = JadwalPosyandu::withoutGlobalScopes()->whereKey($this->jadwal_posyandu_id)->value('tanggal_sesi');
+        $tanggalSesi = $this->relationLoaded('jadwalPosyandu')
+            ? $this->jadwalPosyandu?->tanggal_sesi
+            : JadwalPosyandu::withoutGlobalScopes()->whereKey($this->jadwal_posyandu_id)->value('tanggal_sesi');
         if (! $tanggalSesi || ! Carbon::parse($tanggalSesi)->isSameMonth($hariIni)) {
             return 'Kunjungan rumah hanya dapat dilakukan untuk sasaran yang tidak hadir di sesi bulan berjalan.';
         }
@@ -111,12 +112,42 @@ trait KunjunganMilikPosyandu
         return match ($this->getTable()) {
             'kunjungan_balitas' => $this->balita?->isSasaranPadaTanggal($hariIni)
                 ? null : 'Anak ini sudah tidak termasuk sasaran balita pada hari ini (usia 60 bulan atau lebih).',
-            'kunjungan_bumils' => Kehamilan::whereKey($this->kehamilan_id)->berlangsungPada($hariIni)->exists()
+            'kunjungan_bumils' => $this->kehamilan?->berlangsungPadaTanggal($hariIni)
                 ? null : 'Kehamilan ini sudah berakhir, sehingga kunjungan ANC tidak dapat dilakukan. Catat sebagai kunjungan nifas bila masih dalam masa nifas.',
-            'kunjungan_nifas' => Kehamilan::whereKey($this->kehamilan_id)->nifasPada($hariIni)->exists()
+            'kunjungan_nifas' => $this->kehamilan?->nifasPadaTanggal($hariIni)
                 ? null : 'Masa nifas ibu ini (42 hari pasca-salin) sudah terlewati pada hari ini.',
             default => null,
         };
+    }
+
+    /**
+     * Hari terakhir kunjungan rumah masih bisa dilakukan, bila jatuh sebelum akhir bulan berjalan
+     * (setelah itu sweeping ditutup): balita sehari sebelum genap 60 bulan, nifas hari ke-42.
+     * Ibu hamil: tidak diketahui (tergantung tanggal persalinan), null.
+     */
+    public function batasKunjunganRumah(): ?Carbon
+    {
+        $batas = match ($this->getTable()) {
+            'kunjungan_balitas' => $this->balita?->tgl_lahir
+                ? Carbon::parse($this->balita->tgl_lahir)->startOfDay()->addMonthsNoOverflow(60)->subDay() : null,
+            'kunjungan_nifas' => $this->kehamilan?->status === 'selesai' && $this->kehamilan?->tanggal_selesai
+                ? Carbon::parse($this->kehamilan->tanggal_selesai)->startOfDay()->addDays(42) : null,
+            default => null,
+        };
+
+        return $batas && $batas->lt(Carbon::today()->endOfMonth()->startOfDay()) ? $batas : null;
+    }
+
+    /** Info kunjungan rumah untuk daftar mangkir (FE menonaktifkan tombol / memberi penanda). */
+    public function infoKunjunganRumah(): array
+    {
+        $alasan = $this->alasanTidakBisaSweeping();
+
+        return [
+            'bisa_kunjungan_rumah' => $alasan === null,
+            'alasan_tidak_bisa_kunjungan_rumah' => $alasan,
+            'batas_kunjungan_rumah' => $alasan === null ? $this->batasKunjunganRumah()?->toDateString() : null,
+        ];
     }
 
     /** Kunjungan sesi (bukan kunjungan rumah/sweeping yang berjalan sampai akhir bulan). */
