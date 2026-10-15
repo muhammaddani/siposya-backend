@@ -311,6 +311,52 @@ class KunjunganBalitaControllerTest extends TestCase
         $this->assertSame('antri_meja_5', $kunjungan->fresh()->status_pelayanan);
     }
 
+    public function test_isian_bersyarat_umur_ditolak_di_luar_batas_umur_pada_tanggal_kunjungan()
+    {
+        // Dulu hanya FE yang menonaktifkan isian ini; lewat API bayi 10 bulan bisa "mendapat" obat cacing.
+        $buat = function (int $umurBulan, string $status) {
+            $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => Carbon::today()->subMonths($umurBulan)->subDays(2)->format('Y-m-d')]);
+
+            return KunjunganBalita::create([
+                'jadwal_posyandu_id' => $this->jadwal->id, 'balita_id' => $balita->id,
+                'tgl_kunjungan' => Carbon::today(), 'status_pelayanan' => $status, 'jenis_kunjungan' => 'posyandu',
+            ]);
+        };
+        $tindakan = ['imunisasi' => false, 'checklist_perkembangan_lengkap' => true, 'rujuk' => false];
+        $edukasi = ['mt_pangan_lokal' => false, 'mbg' => false, 'kelas_ibu_balita' => false, 'edukasi' => true];
+
+        // 12 bulan: obat cacing ditolak (kartu bantu: 0-12 bulan kosong); vitamin A boleh.
+        $k12 = $buat(12, 'antri_meja_4');
+        $this->actingAs($this->bidan, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k12->id}/tindakan", $tindakan + ['obat_cacing' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['obat_cacing'])
+            ->assertJsonPath('errors.obat_cacing.0', 'Obat cacing hanya untuk balita usia 13 bulan ke atas (usia saat kunjungan: 12 bulan).');
+        $this->assertSame('antri_meja_4', $k12->fresh()->status_pelayanan);
+        $this->actingAs($this->bidan, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k12->id}/tindakan", $tindakan + ['vit_a' => true, 'obat_cacing' => false])
+            ->assertOk();
+
+        // 13 bulan: obat cacing boleh.
+        $k13 = $buat(13, 'antri_meja_4');
+        $this->actingAs($this->bidan, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k13->id}/tindakan", $tindakan + ['obat_cacing' => true])
+            ->assertOk();
+
+        // 4 bulan: vitamin A dan MPASI ditolak; ASI boleh.
+        $k4 = $buat(4, 'antri_meja_4');
+        $this->actingAs($this->bidan, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k4->id}/tindakan", $tindakan + ['vit_a' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['vit_a']);
+        $k4->update(['status_pelayanan' => 'antri_meja_5']);
+        $this->actingAs($this->kader, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k4->id}/edukasi", $edukasi + ['mpasi_mbs_prohe_sesuai' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['mpasi_mbs_prohe_sesuai']);
+        $this->actingAs($this->kader, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k4->id}/edukasi", $edukasi + ['asi_eksklusif' => true])
+            ->assertOk();
+
+        // 25 bulan: ASI ditolak; nilai "tidak" (false) tetap boleh dikirim.
+        $k25 = $buat(25, 'antri_meja_5');
+        $this->actingAs($this->kader, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k25->id}/edukasi", $edukasi + ['asi_eksklusif' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['asi_eksklusif']);
+        $this->actingAs($this->kader, 'sanctum')->putJson("/api/v1/kunjungan/balita/{$k25->id}/edukasi", $edukasi + ['asi_eksklusif' => false])
+            ->assertOk();
+    }
+
     public function test_alur_positif_pelayanan_5_langkah()
     {
         // Langkah 1: Check-in oleh Kader

@@ -134,7 +134,7 @@ class BalitaKlinisSeeder extends Seeder
                 'cara_ukur' => $umurBulanSaatIni < 24 ? 'terlentang' : 'berdiri',
                 
                 // Flag Medis Spesifik (ILP)
-                'vit_a' => $dapatVitA, 'obat_cacing' => ($isBulanVitA && $umurBulanSaatIni >= 12),
+                'vit_a' => $dapatVitA, 'obat_cacing' => ($isBulanVitA && $umurBulanSaatIni >= 13), // kartu bantu: 0-12 bulan kosong
                 'imunisasi' => $isImunisasi, 'detail_imunisasi' => $isImunisasi ? 'Imunisasi Dasar/Lanjutan' : null,
                 'asi_eksklusif' => $dapatAsiEksklusif, 'mbg' => true,
                 'edukasi' => true, 'rujuk' => $isRujuk,
