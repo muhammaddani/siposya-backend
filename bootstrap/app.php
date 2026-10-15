@@ -9,6 +9,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -40,6 +41,15 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // 1. Data Tidak Ditemukan (404)
+        // Rute / id tidak ditemukan (mis. {id} non-numerik): pesan bawaan berbahasa Inggris.
+        $exceptions->render(function (NotFoundHttpException $e, $request) {
+            if ($request->wantsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Data tidak ditemukan.',
+                ], 404);
+            }
+        });
         $exceptions->render(function (ModelNotFoundException $e, $request) {
             if ($request->wantsJson() || $request->is('api/*')) {
                 return response()->json([

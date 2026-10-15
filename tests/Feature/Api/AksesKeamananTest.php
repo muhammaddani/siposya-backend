@@ -115,7 +115,7 @@ class AksesKeamananTest extends TestCase
         $kepala = User::factory()->create(['role' => 'kepala_puskesmas']);
         $admin = User::factory()->create(['role' => 'admin']);
 
-        $this->actingAs($this->bidan, 'sanctum')->getJson('/api/v1/sasaran/balita/abc')->assertNotFound();
+        $this->actingAs($this->bidan, 'sanctum')->getJson('/api/v1/sasaran/balita/abc')->assertNotFound()->assertJsonPath('message', 'Data tidak ditemukan.');
         $this->actingAs($this->bidan, 'sanctum')->getJson('/api/v1/antrean/hari-ini?posyandu_id=abc')->assertOk();
         $this->actingAs($admin, 'sanctum')->getJson('/api/v1/master/user?posyandu_id=abc')->assertOk();
         $this->actingAs($kepala, 'sanctum')->getJson('/api/v1/dashboard/kinerja-posyandu?posyandu_id=abc')->assertStatus(422);
