@@ -227,12 +227,12 @@ class BalitaController extends Controller
      */
     public function destroy(\Illuminate\Http\Request $request, $id)
     {
-        // Alasan menentukan pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor; pindah/
-        // meninggal/lainnya tetap dihitung untuk bulan-bulan saat masih aktif.
-        $request->validate(['alasan_hapus' => 'nullable|in:pindah,meninggal,dobel,lainnya',]);
-
         $balita = Balita::findOrFail($id);
         $this->checkPosyanduAccess($balita->posyandu_id);
+        // Alasan wajib (sesudah cek akses agar 403 tidak tertutup 422). Alasan menentukan
+        // pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor; pindah/meninggal/lainnya
+        // tetap dihitung untuk bulan-bulan saat masih aktif.
+        $request->validate(['alasan_hapus' => 'required|in:pindah,meninggal,dobel,lainnya']);
         DB::transaction(function () use ($balita, $request) {
             $balita->forceFill(['alasan_hapus' => $request->input('alasan_hapus')])->save();
             $balita->delete(); // Spatie log akan otomatis mencatat aksi DELETE ini

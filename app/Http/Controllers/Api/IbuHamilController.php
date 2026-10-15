@@ -208,11 +208,11 @@ class IbuHamilController extends Controller
      */
     public function destroy(Request $request, $id)
     {
-        // Alasan menentukan pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor.
-        $request->validate(['alasan_hapus' => 'nullable|in:pindah,meninggal,dobel,lainnya',]);
-
         $bumil = IbuHamil::findOrFail($id);
         $this->checkPosyanduAccess($bumil->posyandu_id);
+        // Alasan wajib (sesudah cek akses agar 403 tidak tertutup 422). Alasan menentukan
+        // pelaporan: data "dobel" tidak dihitung D/S & tidak diekspor.
+        $request->validate(['alasan_hapus' => 'required|in:pindah,meninggal,dobel,lainnya']);
         DB::transaction(function () use ($bumil, $request) {
             $bumil->forceFill(['alasan_hapus' => $request->input('alasan_hapus')])->save();
             $bumil->delete();

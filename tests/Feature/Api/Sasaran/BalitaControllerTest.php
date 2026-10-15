@@ -206,7 +206,12 @@ class BalitaControllerTest extends TestCase
     {
         $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id]);
 
-        $response = $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/balita/' . $balita->id);
+        // Alasan penghapusan wajib.
+        $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/balita/' . $balita->id)
+            ->assertStatus(422)->assertJsonValidationErrors(['alasan_hapus']);
+        $this->assertNotSoftDeleted('balitas', ['id' => $balita->id]);
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/balita/' . $balita->id, ['alasan_hapus' => 'lainnya']);
 
         $response->assertStatus(200);
         $this->assertSoftDeleted('balitas', ['id' => $balita->id]);

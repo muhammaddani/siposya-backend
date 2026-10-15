@@ -234,7 +234,12 @@ class IbuHamilControllerTest extends TestCase
     {
         $bumil = IbuHamil::factory()->create(['posyandu_id' => $this->posyandu->id]);
 
-        $response = $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id);
+        // Alasan penghapusan wajib.
+        $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id)
+            ->assertStatus(422)->assertJsonValidationErrors(['alasan_hapus']);
+        $this->assertNotSoftDeleted('ibu_hamils', ['id' => $bumil->id]);
+
+        $response = $this->actingAs($this->bidan, 'sanctum')->deleteJson('/api/v1/sasaran/bumil/' . $bumil->id, ['alasan_hapus' => 'lainnya']);
 
         $response->assertStatus(200);
         $this->assertSoftDeleted('ibu_hamils', ['id' => $bumil->id]);
