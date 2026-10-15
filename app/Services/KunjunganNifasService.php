@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
 use App\Models\KunjunganNifas;
@@ -65,11 +66,11 @@ class KunjunganNifasService
         // Baca: pemilik kunjungan atau posyandu tempat ibu terdaftar kini (riwayat).
         return KunjunganNifas::dapatDibacaOleh($user)->with([
             'kehamilan.ibu.posyandu',
-            'kaderPendaftaran',
-            'kaderPengukur',
-            'kaderPencatat',
-            'nakesTindakan',
-            'kaderPenyuluh',
+            'kaderPendaftaran:'.User::KOLOM_PUBLIK,
+            'kaderPengukur:'.User::KOLOM_PUBLIK,
+            'kaderPencatat:'.User::KOLOM_PUBLIK,
+            'nakesTindakan:'.User::KOLOM_PUBLIK,
+            'kaderPenyuluh:'.User::KOLOM_PUBLIK,
             'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
         ])->findOrFail($id);
     }

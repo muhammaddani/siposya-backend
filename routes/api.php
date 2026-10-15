@@ -1,5 +1,8 @@
 <?php
 
+// {id} non-numerik -> 404, bukan TypeError 500 di service bertipe int.
+\Illuminate\Support\Facades\Route::pattern('id', '[0-9]+');
+
 use App\Http\Controllers\Api\AntreanController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BalitaController;

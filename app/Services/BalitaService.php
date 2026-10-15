@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\Balita;
 use App\Models\IbuHamil;
 use Carbon\Carbon;
@@ -131,7 +132,7 @@ class BalitaService
      */
     public function getBalitaById(int $id, $user): Balita
     {
-        $query = Balita::with(['nagari', 'posyandu', 'creator', 'updater']);
+        $query = Balita::with(['nagari', 'posyandu', 'creator:'.User::KOLOM_PUBLIK, 'updater:'.User::KOLOM_PUBLIK]);
 
         return $query->findOrFail($id);
     }

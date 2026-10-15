@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\JadwalPosyandu;
 use App\Models\Nagari;
 use App\Models\Posyandu;
 
@@ -92,6 +93,12 @@ class MasterWilayahService
     {
         if ($posyandu->balitas()->count() > 0 || $posyandu->ibuHamils()->count() > 0 || $posyandu->users()->count() > 0) {
             throw new \Exception('Gagal menghapus. Masih ada data sasaran Balita/Ibu Hamil atau Petugas yang terdaftar di Posyandu ini.', 422);
+        }
+
+        // Jadwal yang belum berlangsung akan kehilangan nama posyandunya di kalender & persetujuan.
+        if (JadwalPosyandu::withoutGlobalScopes()->where('posyandu_id', $posyandu->id)->where('status', '!=', 'selesai')
+            ->whereDate('tanggal_sesi', '>=', now()->toDateString())->exists()) {
+            throw new \Exception('Gagal menghapus. Posyandu ini masih memiliki jadwal yang belum berlangsung. Hapus atau pindahkan jadwalnya terlebih dahulu.', 422);
         }
 
         $posyandu->delete();

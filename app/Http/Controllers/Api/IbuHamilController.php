@@ -97,7 +97,7 @@ class IbuHamilController extends Controller
     {
         $request->validate([
             'nik' => 'required|string|digits:16',
-            'posyandu_id' => 'required|exists:posyandus,id',
+            'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
         ]);
 
         $this->checkPosyanduAccess($request->posyandu_id);

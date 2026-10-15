@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\IbuHamil;
 use App\Models\Kehamilan;
 use Carbon\Carbon;
@@ -138,7 +139,7 @@ class IbuHamilService
      */
     public function getIbuHamilById(int $id, $user): array
     {
-        $query = IbuHamil::with(['nagari', 'posyandu', 'creator', 'updater', 'kehamilanAktif']);
+        $query = IbuHamil::with(['nagari', 'posyandu', 'creator:'.User::KOLOM_PUBLIK, 'updater:'.User::KOLOM_PUBLIK, 'kehamilanAktif']);
 
         // Isolasi data
 

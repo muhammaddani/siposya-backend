@@ -74,6 +74,7 @@ class DashboardController extends Controller
         $request->validate([
             'bulan' => 'nullable|integer|min:1|max:12',
             'tahun' => 'nullable|integer|min:2000|max:2050',
+            'posyandu_id' => 'nullable|integer',
         ]);
 
         try {

@@ -40,7 +40,7 @@ class UserController extends Controller
         $users = $this->userService->getPaginatedUsers(
             $request->search,
             $request->role,
-            $request->posyandu_id,
+            $request->integer('posyandu_id') ?: null,
             $request->query('limit'),
             $request->user()->role !== 'admin'
         );
@@ -92,7 +92,7 @@ class UserController extends Controller
                     }
                 },
             ],
-            'posyandu_ids.*' => 'exists:posyandus,id',
+            'posyandu_ids.*' => 'exists:posyandus,id,deleted_at,NULL',
         ], [
             'username.unique' => 'Username sudah digunakan',
         ]);
@@ -172,7 +172,7 @@ class UserController extends Controller
                     }
                 },
             ],
-            'posyandu_ids.*' => 'exists:posyandus,id',
+            'posyandu_ids.*' => 'exists:posyandus,id,deleted_at,NULL',
         ]);
 
         $posyanduIds = $request->input('posyandu_ids', []);

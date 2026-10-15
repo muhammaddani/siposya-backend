@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\KunjunganBalita;
 use App\Models\JadwalPosyandu;
 use Carbon\Carbon;
@@ -20,8 +21,9 @@ class KunjunganBalitaService
     {
         // Baca: pemilik kunjungan atau posyandu tempat balita terdaftar kini (riwayat).
         return KunjunganBalita::dapatDibacaOleh($user)->with([
-            'balita', 'kaderPendaftaran', 'kaderPengukur',
-            'kaderPencatat', 'nakesTindakan', 'kaderPenyuluh',
+            // Petugas: hanya kolom publik (nip, no HP, alamat, username tidak dikirim).
+            'balita', 'kaderPendaftaran:'.User::KOLOM_PUBLIK, 'kaderPengukur:'.User::KOLOM_PUBLIK,
+            'kaderPencatat:'.User::KOLOM_PUBLIK, 'nakesTindakan:'.User::KOLOM_PUBLIK, 'kaderPenyuluh:'.User::KOLOM_PUBLIK,
             'balita.nagari', 'balita.posyandu',
             'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
         ])->findOrFail($id);

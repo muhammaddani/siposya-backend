@@ -18,6 +18,11 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // BE dibuka lewat agen ngrok di mesin yang sama: tanpa ini semua request ber-IP 127.0.0.1,
+        // sehingga throttle & lockout login berlaku global (satu orang bisa mengunci semua).
+        // Hanya proxy loopback yang dipercaya; klien luar tidak bisa memalsukan IP.
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
+
         $middleware->redirectGuestsTo(fn () => null);
         $middleware->alias([
             'role' => RoleMiddleware::class,

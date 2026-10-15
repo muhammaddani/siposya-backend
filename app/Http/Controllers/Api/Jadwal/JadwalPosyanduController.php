@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalPosyandu;
 use App\Services\JadwalPosyanduService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * @group 5. Jadwal & Operasional
@@ -91,10 +92,10 @@ class JadwalPosyanduController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'posyandu_id' => 'required|exists:posyandus,id',
+            'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
             'tanggal_sesi' => 'required|date',
             'petugas' => 'nullable|array',
-            'petugas.*' => 'exists:users,id',
+            'petugas.*' => ['integer', Rule::exists('users', 'id')->whereNull('deleted_at')->whereIn('role', explode(',', 'nakes,bidan'))],
         ]);
 
         $user = auth()->user();
@@ -138,10 +139,10 @@ class JadwalPosyanduController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
-            'posyandu_id' => 'required|exists:posyandus,id',
+            'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
             'tanggal_sesi' => 'required|date',
             'petugas' => 'nullable|array',
-            'petugas.*' => 'exists:users,id',
+            'petugas.*' => ['integer', Rule::exists('users', 'id')->whereNull('deleted_at')->whereIn('role', explode(',', 'nakes,bidan'))],
         ]);
 
         $user = auth()->user();
@@ -259,7 +260,7 @@ class JadwalPosyanduController extends Controller
     public function start(Request $request)
     {
         $request->validate([
-            'posyandu_id' => 'required|exists:posyandus,id',
+            'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
         ]);
 
         try {
@@ -294,7 +295,7 @@ class JadwalPosyanduController extends Controller
     public function close(Request $request)
     {
         $request->validate([
-            'posyandu_id' => 'required|exists:posyandus,id',
+            'posyandu_id' => 'required|exists:posyandus,id,deleted_at,NULL',
             'force' => 'nullable|boolean',
         ]);
 

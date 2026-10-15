@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalMonitoringMpasi;
 use App\Services\JadwalMonitoringMpasiService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * @group 5. Jadwal & Operasional
@@ -67,7 +68,7 @@ class JadwalMonitoringMpasiController extends Controller
                 \Illuminate\Validation\Rule::unique('jadwal_monitoring_mpasis')->whereNull('deleted_at')
             ],
             'petugas' => 'nullable|array',
-            'petugas.*' => 'exists:users,id',
+            'petugas.*' => ['integer', Rule::exists('users', 'id')->whereNull('deleted_at')->whereIn('role', explode(',', 'petugas_gizi'))],
         ]);
 
         $user = auth()->user();
@@ -108,7 +109,7 @@ class JadwalMonitoringMpasiController extends Controller
     {
         $request->validate([
             'petugas' => 'nullable|array',
-            'petugas.*' => 'exists:users,id',
+            'petugas.*' => ['integer', Rule::exists('users', 'id')->whereNull('deleted_at')->whereIn('role', explode(',', 'petugas_gizi'))],
         ]);
 
         $user = auth()->user();

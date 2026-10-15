@@ -27,7 +27,7 @@ class AntreanController extends Controller
     {
         $requestedPosyanduId = null;
         if (request()->has('posyandu_id') && request()->query('posyandu_id')) {
-            $requestedPosyanduId = request()->query('posyandu_id');
+            $requestedPosyanduId = request()->integer('posyandu_id') ?: null; // non-numerik diabaikan
         }
 
         try {
@@ -60,7 +60,7 @@ class AntreanController extends Controller
     {
         $requestedPosyanduId = null;
         if (request()->has('posyandu_id') && request()->query('posyandu_id')) {
-            $requestedPosyanduId = request()->query('posyandu_id');
+            $requestedPosyanduId = request()->integer('posyandu_id') ?: null; // non-numerik diabaikan
         }
 
         try {
@@ -91,7 +91,7 @@ class AntreanController extends Controller
     {
         $requestedPosyanduId = null;
         if (request()->has('posyandu_id') && request()->query('posyandu_id')) {
-            $requestedPosyanduId = request()->query('posyandu_id');
+            $requestedPosyanduId = request()->integer('posyandu_id') ?: null; // non-numerik diabaikan
         }
 
         try {

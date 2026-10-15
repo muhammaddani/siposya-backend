@@ -75,8 +75,7 @@ class ExportController extends Controller
      */
     public function exportBalitaIdentitas(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(1, 'BalitaIdentitas', $posyanduId, $bulan, $tahun);
@@ -107,8 +106,7 @@ class ExportController extends Controller
      */
     public function exportBalitaUkur(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(2, 'BalitaUkur', $posyanduId, $bulan, $tahun);
@@ -138,8 +136,7 @@ class ExportController extends Controller
      */
     public function exportBumilAnc(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(5, 'BumilANC', $posyanduId, $bulan, $tahun);
@@ -167,8 +164,7 @@ class ExportController extends Controller
      */
     public function exportBalitaMpasi(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(3, 'BalitaMPASI', $posyanduId, $bulan, $tahun);
@@ -196,8 +192,7 @@ class ExportController extends Controller
      */
     public function exportBumilIdentitas(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(4, 'BumilIdentitas', $posyanduId, $bulan, $tahun);
@@ -229,12 +224,27 @@ class ExportController extends Controller
      */
     public function exportNifasPnc(Request $request)
     {
-        $bulan = $request->query('bulan', now()->month);
-        $tahun = $request->query('tahun', now()->year);
+        [$bulan, $tahun] = $this->periode($request);
         $posyanduId = $this->getValidPosyanduIdOrAbort($request);
 
         $namaFile = $this->namaFile(6, 'IbuNifasPNC', $posyanduId, $bulan, $tahun);
 
         return Excel::download(new NifasPncExport($bulan, $tahun, $posyanduId), $namaFile);
+    }
+
+    /**
+     * Bulan & tahun ekspor tervalidasi (default bulan berjalan). Dulu `?bulan=` kosong menjadi null
+     * dan menembus sampai scope bertipe int (TypeError 500).
+     *
+     * @return array{0: int, 1: int}
+     */
+    private function periode(Request $request): array
+    {
+        $request->validate([
+            'bulan' => 'nullable|integer|between:1,12',
+            'tahun' => 'nullable|integer|between:2000,2100',
+        ]);
+
+        return [(int) ($request->query('bulan') ?: now()->month), (int) ($request->query('tahun') ?: now()->year)];
     }
 }

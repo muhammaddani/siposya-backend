@@ -78,7 +78,7 @@ class AuthService
     {
         $validator = Validator::make($data, [
             'nama_lengkap' => 'required|string|max:255',
-            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)->whereNull('deleted_at')],
+            'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($user->id)],
             'nip' => 'nullable|string|max:255',
             // Kolom enum NOT NULL: kosong ('' -> null oleh ConvertEmptyStringsToNull) sebelumnya lolos lalu 500.
             'jenis_kelamin' => 'required|in:L,P',
@@ -91,7 +91,8 @@ class AuthService
         }
 
         $user->update($validator->validated());
-        $user->load('posyandus');
+        // Sama dengan login & /auth/me: nakes/petugas gizi lewat jadwal, bukan pivot (dulu kosong).
+        $user->muatPosyanduPenugasan();
 
         activity('auth')
             ->causedBy($user)

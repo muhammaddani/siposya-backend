@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use App\Models\IbuHamil;
 use App\Models\JadwalPosyandu;
 use App\Models\KunjunganBumil;
@@ -21,8 +22,8 @@ class KunjunganBumilService
     {
         // Baca: pemilik kunjungan atau posyandu tempat ibu terdaftar kini (riwayat).
         return KunjunganBumil::dapatDibacaOleh($user)->with([
-            'ibuHamil', 'kehamilan', 'kaderPendaftaran', 'kaderPengukur',
-            'kaderPencatat', 'nakesTindakan', 'kaderPenyuluh',
+            'ibuHamil', 'kehamilan', 'kaderPendaftaran:'.User::KOLOM_PUBLIK, 'kaderPengukur:'.User::KOLOM_PUBLIK,
+            'kaderPencatat:'.User::KOLOM_PUBLIK, 'nakesTindakan:'.User::KOLOM_PUBLIK, 'kaderPenyuluh:'.User::KOLOM_PUBLIK,
             'jadwalPosyandu' => fn ($q) => $q->withoutGlobalScope('posyandu_tenant')->with('posyandu'),
         ])->findOrFail($id);
     }

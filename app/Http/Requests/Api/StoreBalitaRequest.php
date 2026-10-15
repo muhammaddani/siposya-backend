@@ -29,7 +29,7 @@ class StoreBalitaRequest extends BaseApiRequest
             'nagari_id' => ['required', 'exists:nagaris,id'],
             'posyandu_id' => [
                 'required',
-                'exists:posyandus,id',
+                'exists:posyandus,id,deleted_at,NULL',
                 function ($attribute, $value, $fail) {
                     $user = auth()->user();
                     if ($user && ! in_array($user->role, ['admin', 'kepala_puskesmas'])) {
