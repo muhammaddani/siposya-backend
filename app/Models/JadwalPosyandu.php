@@ -105,6 +105,11 @@ class JadwalPosyandu extends Model
         return $this->hasMany(KunjunganBumil::class);
     }
 
+    public function kunjunganNifas(): HasMany
+    {
+        return $this->hasMany(KunjunganNifas::class);
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
