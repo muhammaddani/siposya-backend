@@ -138,7 +138,7 @@ class EvaluasiMpasiBalitaService
         $kunjungan = EvaluasiMpasiBalita::kunjunganUntuk((int) $data['balita_id'], $jadwalPosyanduId, $tanggal);
 
         if (! $kunjungan) {
-            abort(422, 'Evaluasi MPASI harus dicatat pada kunjungan balita di sesi jadwal MPASI ini. Balita belum check-in di sesi tersebut atau belum dikunjungi (sweeping) hari ini.');
+            abort(422, 'Evaluasi MPASI harus dicatat pada kunjungan balita di sesi jadwal MPASI ini. Balita belum tercatat hadir di sesi tersebut atau belum dikunjungi (sweeping) hari ini.');
         }
 
         if ($kunjungan->status_pelayanan === 'mangkir') {

@@ -67,7 +67,7 @@ class KunjunganNifasController extends Controller
      *
      * @bodyParam id string required ID Ibu Hamil (yang sudah melahirkan). Example: 1
      *
-     * @response 201 { "success": true, "message": "Check-in Ibu Nifas berhasil.", "data": {} }
+     * @response 201 { "success": true, "message": "Kehadiran ibu nifas berhasil dicatat.", "data": {} }
      * @response 422 {
      *   "success": false,
      *   "message": "Ibu ini belum memiliki catatan persalinan."
@@ -92,7 +92,7 @@ class KunjunganNifasController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Check-in Ibu Nifas berhasil.',
+                'message' => 'Kehadiran ibu nifas berhasil dicatat.',
                 'data' => new KunjunganNifasResource($kunjungan),
             ], 201);
         } catch (\Exception $e) {

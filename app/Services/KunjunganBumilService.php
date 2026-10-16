@@ -87,7 +87,7 @@ class KunjunganBumilService
             ->first();
 
         if ($cekKunjungan) {
-            throw new \Exception('Ibu Hamil ini sudah melakukan check-in hari ini.', 422);
+            throw new \Exception('Ibu hamil ini sudah tercatat hadir di sesi ini.', 422);
         }
 
         try {
@@ -104,13 +104,13 @@ class KunjunganBumilService
             DB::commit();
 
             return [
-                'message' => 'Check-in Ibu Hamil berhasil.',
+                'message' => 'Kehadiran ibu hamil berhasil dicatat.',
                 'data' => $kunjungan,
             ];
         } catch (UniqueConstraintViolationException $e) {
             // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
             DB::rollBack();
-            throw new \Exception('Ibu Hamil ini sudah melakukan check-in hari ini.', 422);
+            throw new \Exception('Ibu hamil ini sudah tercatat hadir di sesi ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

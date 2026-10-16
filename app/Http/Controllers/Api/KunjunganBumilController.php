@@ -69,8 +69,8 @@ class KunjunganBumilController extends Controller
      *
      * @bodyParam id integer required ID Ibu Hamil. Example: 1
      *
-     * @response 201 { "success": true, "message": "Check-in Ibu Hamil berhasil.", "data": {} }
-     * @response 422 { "success": false, "message": "Ibu Hamil ini sudah melakukan check-in hari ini." }
+     * @response 201 { "success": true, "message": "Kehadiran ibu hamil berhasil dicatat.", "data": {} }
+     * @response 422 { "success": false, "message": "Ibu hamil ini sudah tercatat hadir di sesi ini." }
      */
     public function checkIn(Request $request)
     {

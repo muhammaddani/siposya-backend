@@ -431,7 +431,7 @@ class EvaluasiMpasiBalitaControllerTest extends TestCase
         $response = $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/monitoring-mpasi', $this->payloadStore);
 
         $response->assertStatus(422);
-        $this->assertStringContainsString('belum check-in', $response->json('message'));
+        $this->assertStringContainsString('belum tercatat hadir', $response->json('message'));
     }
 
     public function test_evaluasi_ditolak_bila_balita_mangkir()

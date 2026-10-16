@@ -90,7 +90,7 @@ class KunjunganBalitaService
             ->first();
 
         if ($cekKunjungan) {
-            throw new \Exception('Balita ini sudah melakukan check-in hari ini.', 422);
+            throw new \Exception('Balita ini sudah tercatat hadir di sesi ini.', 422);
         }
 
         try {
@@ -105,11 +105,11 @@ class KunjunganBalitaService
             ]);
             DB::commit();
 
-            return ['data' => $kunjungan, 'message' => 'Check-in berhasil.'];
+            return ['data' => $kunjungan, 'message' => 'Kehadiran balita berhasil dicatat.'];
         } catch (UniqueConstraintViolationException $e) {
             // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
             DB::rollBack();
-            throw new \Exception('Balita ini sudah melakukan check-in hari ini.', 422);
+            throw new \Exception('Balita ini sudah tercatat hadir di sesi ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;

@@ -71,14 +71,14 @@ class KunjunganBalitaController extends Controller
      *
      * @response 201 {
      *   "success": true,
-     *   "message": "Check-in berhasil.",
+     *   "message": "Kehadiran balita berhasil dicatat.",
      *   "data": {
      *     "id": 1,
      *     "status_pelayanan": "antri_meja_2",
      *     "tgl_kunjungan": "2026-06-09"
      *   }
      * }
-     * @response 422 { "success": false, "message": "Balita ini sudah melakukan check-in hari ini." }
+     * @response 422 { "success": false, "message": "Balita ini sudah tercatat hadir di sesi ini." }
      */
     public function checkIn(Request $request)
     {

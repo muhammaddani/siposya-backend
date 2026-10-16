@@ -106,7 +106,7 @@ class KunjunganNifasService
             ->exists();
 
         if ($sudahCheckin) {
-            throw new \Exception('Ibu Nifas ini sudah melakukan check-in hari ini.');
+            throw new \Exception('Ibu nifas ini sudah tercatat hadir di sesi ini.');
         }
 
         try {
@@ -127,7 +127,7 @@ class KunjunganNifasService
         } catch (UniqueConstraintViolationException $e) {
             // Dua check-in bersamaan untuk sesi yang sama (dicegah index unik).
             DB::rollBack();
-            throw new \Exception('Ibu Nifas ini sudah melakukan check-in hari ini.', 422);
+            throw new \Exception('Ibu nifas ini sudah tercatat hadir di sesi ini.', 422);
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
