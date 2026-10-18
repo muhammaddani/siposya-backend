@@ -121,7 +121,7 @@ class KunjunganRumahKelayakanTest extends TestCase
 
         $this->actingAs($this->kader, 'sanctum')->postJson('/api/v1/sasaran/balita', [
             'nik' => '1301021010260001', 'nama_anak' => 'Bayi Uji', 'jenis_kelamin' => 'L', 'tgl_lahir' => '2026-10-10',
-            'anak_ke' => 1, 'usia_hamil' => 39, 'nama_ortu' => $ibu->nama_ibu, 'nik_ortu' => $ibu->nik,
+            'anak_ke' => 1, 'usia_hamil' => 39, 'berat_lahir' => 3.2, 'nama_ortu' => $ibu->nama_ibu, 'nik_ortu' => $ibu->nik,
             'alamat_lengkap' => 'Jl. Uji', 'posyandu_id' => $this->posyandu->id, 'nagari_id' => $this->posyandu->nagari_id,
             'punya_buku_kia' => true, 'kia_bayi_kecil' => false, 'imd' => true,
         ])->assertStatus(201);

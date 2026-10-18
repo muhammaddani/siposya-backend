@@ -23,7 +23,8 @@ class WilayahDanPosyanduSeeder extends Seeder
             $n = Nagari::create(['nama_nagari' => $nagari]);
             for ($i = 1; $i <= 3; $i++) {
                 $posyanduList[] = Posyandu::create([
-                    'nama_posyandu' => 'Posyandu ' . $faker->colorName() . ' ' . $i,
+                    // unique(): nama acak bisa kembar antar-nagari, dan UI hanya menampilkan nama posyandu.
+                    'nama_posyandu' => 'Posyandu ' . $faker->unique()->colorName() . ' ' . $i,
                     'alamat_lengkap' => $faker->streetAddress(),
                     'nagari_id' => $n->id,
                 ]);

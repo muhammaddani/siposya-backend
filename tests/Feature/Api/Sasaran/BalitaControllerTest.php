@@ -89,6 +89,7 @@ class BalitaControllerTest extends TestCase
             'tgl_lahir' => $tglLahir,
             'jenis_kelamin' => 'P',
             'usia_hamil' => 38,
+            'berat_lahir' => 3.1,
             'punya_buku_kia' => true,
             'kia_bayi_kecil' => false,
             'imd' => true,
@@ -267,7 +268,22 @@ class BalitaControllerTest extends TestCase
         $response = $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/balita', []);
 
         $response->assertStatus(422)
-                 ->assertJsonValidationErrors(['nik', 'nama_anak', 'tgl_lahir']);
+                 ->assertJsonValidationErrors(['nik', 'nama_anak', 'tgl_lahir', 'berat_lahir']);
+    }
+
+    public function test_berat_lahir_wajib_saat_daftar_dan_edit()
+    {
+        // Berat lahir syarat impor Format Identitas e-PPGBM, jadi tidak boleh kosong.
+        $payload = $this->payloadBalitaAnakDari('1301021234567899', now()->subMonths(5)->format('Y-m-d'), '1301021234567830');
+        unset($payload['berat_lahir']);
+        $this->actingAs($this->bidan, 'sanctum')->postJson('/api/v1/sasaran/balita', $payload)
+             ->assertStatus(422)->assertJsonValidationErrors(['berat_lahir']);
+
+        $balita = Balita::factory()->create(['posyandu_id' => $this->posyandu->id, 'tgl_lahir' => now()->subMonths(10)->format('Y-m-d')]);
+        $edit = $balita->toArray();
+        $edit['berat_lahir'] = null;
+        $this->actingAs($this->bidan, 'sanctum')->putJson('/api/v1/sasaran/balita/' . $balita->id, $edit)
+             ->assertStatus(422)->assertJsonValidationErrors(['berat_lahir']);
     }
 
     public function test_kader_can_store_balita()

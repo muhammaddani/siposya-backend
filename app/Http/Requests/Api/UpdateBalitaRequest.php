@@ -26,7 +26,7 @@ class UpdateBalitaRequest extends BaseApiRequest
             'tgl_lahir' => ['required', 'date', 'before_or_equal:today', 'after:'.Balita::batasLahirKelulusan()->toDateString()],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'usia_hamil' => ['required', 'integer', 'min:20', 'max:45'], // Dalam minggu
-            'berat_lahir' => ['nullable', 'numeric', 'min:0.5', 'max:10.0'], // KG
+            'berat_lahir' => ['required', 'numeric', 'min:0.5', 'max:10.0'], // KG; wajib agar impor e-PPGBM (Format Identitas) diterima
             'panjang_lahir' => ['nullable', 'numeric', 'min:20.0', 'max:80.0'], // CM
             'lingkar_kepala_lahir' => ['nullable', 'numeric', 'min:20.0', 'max:60.0'], // CM
             'punya_buku_kia' => ['required', 'boolean'],
@@ -85,7 +85,7 @@ class UpdateBalitaRequest extends BaseApiRequest
                 'example' => 38,
             ],
             'berat_lahir' => [
-                'description' => 'Berat badan saat lahir (dalam KG).',
+                'description' => 'Berat badan saat lahir (dalam KG). Wajib: kolom ini syarat impor e-PPGBM.',
                 'example' => 3.2,
             ],
             'panjang_lahir' => [

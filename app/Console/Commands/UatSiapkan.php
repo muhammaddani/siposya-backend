@@ -160,6 +160,11 @@ class UatSiapkan extends Command
     {
         // Perintah diulang di hari yang sama: tetap di posyandu yang sudah dipilih.
         $pilihanLama = is_file($this->pathPilihan()) ? json_decode(file_get_contents($this->pathPilihan()), true) : null;
+        if ($pilihanLama && ! $this->pilihanMasihCocok($pilihanLama)) {
+            // Mis. DB di-seed ulang di hari yang sama: ID lama kini milik sasaran lain.
+            $this->warn('Pilihan UAT tersimpan hari ini tidak cocok dengan isi DB (DB di-seed ulang?); data acuan dipilih ulang.');
+            $pilihanLama = null;
+        }
         $kandidat = Posyandu::query()->orderBy('id')
             ->when($this->option('posyandu') ?: ($pilihanLama['posyandu_id'] ?? null), fn ($q, $id) => $q->whereKey($id))->get();
 
@@ -177,10 +182,15 @@ class UatSiapkan extends Command
 
         $alasan = [];
         foreach ($kandidat as $posyandu) {
-            $bidan = $posyandu->users()->where('role', 'bidan')->orderBy('users.id')->first();
-            $kader = $posyandu->users()->where('role', 'kader')->orderBy('users.id')->first();
+            // Petugas yang juga punya sesi hari ini di posyandu lain dilewati: widget sesi memilih otomatis
+            // posyandu bersesi hari ini, sehingga responden bisa melihat posyandu yang salah.
+            $sesiLainHariIni = fn (User $u) => JadwalPosyandu::withoutGlobalScopes()
+                ->whereIn('posyandu_id', $u->posyandus()->where('posyandus.id', '!=', $posyandu->id)->pluck('posyandus.id'))
+                ->whereDate('tanggal_sesi', $this->hariIni)->exists();
+            $bidan = $posyandu->users()->where('role', 'bidan')->orderBy('users.id')->get()->first(fn ($u) => ! $sesiLainHariIni($u));
+            $kader = $posyandu->users()->where('role', 'kader')->orderBy('users.id')->get()->first(fn ($u) => ! $sesiLainHariIni($u));
             if (! $bidan || ! $kader) {
-                $alasan[] = "{$posyandu->nama_posyandu}: tidak ada bidan/kader";
+                $alasan[] = "{$posyandu->nama_posyandu}: tidak ada bidan/kader yang bebas dari sesi hari ini di posyandu lain";
 
                 continue;
             }
@@ -205,6 +215,9 @@ class UatSiapkan extends Command
                 ? array_intersect_key($pilihanLama, array_flip(['balita_mpasi', 'balita_langkah4', 'balita_mangkir', 'balita_hapus',
                     'bumil_persalinan', 'bumil_langkah4', 'bumil_mangkir', 'acuan_ibu_dobel', 'balita_baru', 'bumil_baru', 'jadwal']))
                 : $this->pilihDataSasaran($posyandu);
+            if (isset($data['balita_baru'])) {
+                $data['balita_baru'] += ['berat_lahir' => 3.1]; // pilihan tersimpan sebelum berat lahir wajib
+            }
             if ($data === null) {
                 $alasan[] = "{$posyandu->nama_posyandu}: data sasaran kurang";
 
@@ -280,7 +293,7 @@ class UatSiapkan extends Command
             'acuan_ibu_dobel' => ['nama' => $acuanIbu->nama_ibu, 'tanggal_lahir' => Carbon::parse($acuanIbu->tanggal_lahir)->toDateString()],
             'balita_baru' => [
                 'nik' => $this->nikBaru(), 'nama' => 'Balita Uji UAT', 'jenis_kelamin' => 'P',
-                'tgl_lahir' => $this->hariIni->copy()->subMonthsNoOverflow(9)->toDateString(), 'anak_ke' => 1, 'usia_hamil' => 39,
+                'tgl_lahir' => $this->hariIni->copy()->subMonthsNoOverflow(9)->toDateString(), 'anak_ke' => 1, 'usia_hamil' => 39, 'berat_lahir' => 3.1,
                 'nama_ortu' => 'Ibu Uji UAT', 'nik_ortu' => $this->nikBaru(), 'alamat' => 'Jl. Uji UAT No. 1',
             ],
             'bumil_baru' => [
@@ -470,9 +483,37 @@ class UatSiapkan extends Command
         return true;
     }
 
+    /** Sasaran acuan yang tersimpan masih ada dengan NIK yang sama (yang dihapus di UAT tetap dihitung). */
+    private function pilihanMasihCocok(array $pilihan): bool
+    {
+        if (! Posyandu::whereKey($pilihan['posyandu_id'] ?? null)->exists()) {
+            return false;
+        }
+        foreach (['balita_mpasi', 'balita_langkah4', 'balita_mangkir', 'balita_hapus'] as $kunci) {
+            if (Balita::withoutGlobalScopes()->withTrashed()->whereKey($pilihan[$kunci]['id'] ?? null)->value('nik') !== ($pilihan[$kunci]['nik'] ?? null)) {
+                return false;
+            }
+        }
+        foreach (['bumil_persalinan', 'bumil_langkah4', 'bumil_mangkir'] as $kunci) {
+            if (IbuHamil::withoutGlobalScopes()->withTrashed()->whereKey($pilihan[$kunci]['id'] ?? null)->value('nik') !== ($pilihan[$kunci]['nik'] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** Berkas UAT dipisah per database, agar gladi (DB e2e) tidak menimpa persiapan DB dev di hari yang sama. */
+    private function folderUat(): string
+    {
+        $db = (string) config('database.connections.'.config('database.default').'.database');
+
+        return storage_path('app/uat/'.(preg_replace('/[^A-Za-z0-9_-]+/', '_', pathinfo($db, PATHINFO_FILENAME)) ?: 'db'));
+    }
+
     private function pathPilihan(): string
     {
-        return storage_path('app/uat/pilihan-'.$this->hariIni->toDateString().'.json');
+        return $this->folderUat().'/pilihan-'.$this->hariIni->toDateString().'.json';
     }
 
     private function simpanPilihan(array $pilihan): void
@@ -492,7 +533,7 @@ class UatSiapkan extends Command
 
     private function tulisLembar(array $p): string
     {
-        $berkas = $this->option('keluaran') ?: storage_path('app/uat/data-uji-'.$this->hariIni->toDateString().'.md');
+        $berkas = $this->option('keluaran') ?: $this->folderUat().'/data-uji-'.$this->hariIni->toDateString().'.md';
         @mkdir(dirname($berkas), 0775, true);
         $j = $p['jadwal'];
         $bb = $p['balita_baru'];
@@ -547,7 +588,7 @@ class UatSiapkan extends Command
             "| UAT-BDN-06 | {$sasaran($p['balita_hapus'])}, alasan Pindah |",
             "| UAT-NKS-01 / 02 | Ibu di antrean Langkah 4: hasil KDR-05, atau dari --antrean: {$sasaran($p['bumil_langkah4'])}; TD 120/80 lalu uji \"120-80\" |",
             "| UAT-NKS-03 | Sesudah sesi ditutup: {$sasaran($p['bumil_mangkir'])} di daftar tidak hadir |",
-            "| UAT-KDR-01..04 | Balita baru: NIK {$bb['nik']}, nama \"{$bb['nama']}\", perempuan, tgl lahir {$tgl($bb['tgl_lahir'])}, anak ke-{$bb['anak_ke']}, usia kandungan {$bb['usia_hamil']} minggu, ortu \"{$bb['nama_ortu']}\" NIK {$bb['nik_ortu']}, alamat \"{$bb['alamat']}\" |",
+            "| UAT-KDR-01..04 | Balita baru: NIK {$bb['nik']}, nama \"{$bb['nama']}\", perempuan, tgl lahir {$tgl($bb['tgl_lahir'])}, anak ke-{$bb['anak_ke']}, usia kandungan {$bb['usia_hamil']} minggu, berat lahir {$bb['berat_lahir']} kg, ortu \"{$bb['nama_ortu']}\" NIK {$bb['nik_ortu']}, alamat \"{$bb['alamat']}\" |",
             "| UAT-KDR-06 | Sesudah sesi ditutup: {$sasaran($p['balita_mangkir'])} di daftar tidak hadir |",
             "| UAT-PGZ-02 | Evaluasi MPASI hari ini: hasil KDR-04, atau dari --antrean: {$sasaran($p['balita_mpasi'])} |",
             '',

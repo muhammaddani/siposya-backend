@@ -56,11 +56,19 @@ class UatSiapkanTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob(storage_path('app/uat/*-2026-03-11.*')) ?: [] as $f) {
+        foreach (glob(storage_path('app/uat/*/*-2026-03-11.*')) ?: [] as $f) {
             @unlink($f);
         }
         Carbon::setTestNow();
         parent::tearDown();
+    }
+
+    /** Berkas UAT ada di folder per database (lihat UatSiapkan::folderUat). */
+    private function berkas(string $nama): string
+    {
+        $db = (string) config('database.connections.'.config('database.default').'.database');
+
+        return storage_path('app/uat/'.(preg_replace('/[^A-Za-z0-9_-]+/', '_', pathinfo($db, PATHINFO_FILENAME)) ?: 'db').'/'.$nama);
     }
 
     public function test_menolak_berjalan_di_produksi()
@@ -81,8 +89,8 @@ class UatSiapkanTest extends TestCase
         $mpasi = $sesi->jadwalMonitoringMpasi;
         $this->assertSame('disetujui', $mpasi->status_acc);
         $this->assertSame('petugas_gizi', $mpasi->petugas()->first()->role);
-        $this->assertFileExists(storage_path('app/uat/data-uji-2026-03-11.md'));
-        $this->assertStringNotContainsStringIgnoringCase('password', file_get_contents(storage_path('app/uat/data-uji-2026-03-11.md')));
+        $this->assertFileExists($this->berkas('data-uji-2026-03-11.md'));
+        $this->assertStringNotContainsStringIgnoringCase('password', file_get_contents($this->berkas('data-uji-2026-03-11.md')));
 
         // Cadangan KPS-03: satu jadwal MPASI menunggu di posyandu lain.
         $this->assertSame(1, JadwalMonitoringMpasi::where('status_acc', 'menunggu')->count());
@@ -95,11 +103,45 @@ class UatSiapkanTest extends TestCase
         $this->assertSame('antri_meja_4', KunjunganBumil::where('jadwal_posyandu_id', $sesi->id)->value('status_pelayanan'));
 
         // Diulang: tidak menggandakan antrean, lembar data tetap sama.
-        $lembar = file_get_contents(storage_path('app/uat/data-uji-2026-03-11.md'));
+        $lembar = file_get_contents($this->berkas('data-uji-2026-03-11.md'));
         $this->artisan('uat:siapkan --antrean')->assertSuccessful();
         $this->artisan('uat:siapkan')->assertSuccessful();
         $this->assertSame(2, KunjunganBalita::where('jadwal_posyandu_id', $sesi->id)->count());
         $tabel = fn (string $isi) => strstr(strstr($isi, '## Akun per peran'), 'Jangan memakai', true);
-        $this->assertSame($tabel($lembar), $tabel(file_get_contents(storage_path('app/uat/data-uji-2026-03-11.md'))));
+        $this->assertSame($tabel($lembar), $tabel(file_get_contents($this->berkas('data-uji-2026-03-11.md'))));
+    }
+
+    public function test_pilihan_lama_dipilih_ulang_bila_db_sudah_di_seed_ulang()
+    {
+        $this->artisan('uat:siapkan')->assertSuccessful();
+        $pilihan = json_decode(file_get_contents($this->berkas('pilihan-2026-03-11.json')), true);
+
+        // Seed ulang di hari yang sama: ID yang sama kini milik anak lain (NIK berbeda).
+        Balita::withoutGlobalScopes()->whereKey($pilihan['balita_hapus']['id'])->update(['nik' => '1301029999999999']);
+
+        $this->artisan('uat:siapkan')->expectsOutputToContain('dipilih ulang')->assertSuccessful();
+        $baru = json_decode(file_get_contents($this->berkas('pilihan-2026-03-11.json')), true);
+        $this->assertSame(
+            Balita::withoutGlobalScopes()->find($baru['balita_hapus']['id'])->nik,
+            $baru['balita_hapus']['nik'],
+        );
+        $this->assertStringNotContainsString($pilihan['balita_hapus']['nik'], file_get_contents($this->berkas('data-uji-2026-03-11.md')));
+    }
+
+    public function test_bidan_yang_punya_sesi_hari_ini_di_posyandu_lain_tidak_dipilih()
+    {
+        // Bidan pertama juga memegang posyandu lain yang sesinya hari ini sudah berjalan.
+        $bidanSibuk = $this->utama->users()->where('role', 'bidan')->first();
+        $lain = Posyandu::where('id', '!=', $this->utama->id)->orderBy('id')->first();
+        $bidanSibuk->posyandus()->attach($lain->id);
+        JadwalPosyandu::create(['posyandu_id' => $lain->id, 'tanggal_sesi' => today()->toDateString(), 'status' => 'aktif', 'status_acc' => 'disetujui']);
+        $bidanBebas = User::factory()->create(['role' => 'bidan']);
+        $bidanBebas->posyandus()->attach($this->utama->id);
+
+        $this->artisan('uat:siapkan')->assertSuccessful();
+
+        $pilihan = json_decode(file_get_contents($this->berkas('pilihan-2026-03-11.json')), true);
+        $this->assertSame($this->utama->id, $pilihan['posyandu_id']);
+        $this->assertSame($bidanBebas->username, $pilihan['akun']['bidan']);
     }
 }
