@@ -58,6 +58,22 @@ trait KunjunganMilikPosyandu
     }
 
     /**
+     * Kunjungan yang masuk laporan (ekspor Format 2/5/6 dan D dasbor): selesai, atau kunjungan rumah
+     * yang sudah diukur (Langkah 2) walau langkah lain belum lengkap. Syaratnya sama dengan
+     * autoCloseHangingSweeping, sehingga hasil tidak bergantung pada scheduler atau tanggal unduh
+     * (keputusan pengguna 2026-10-18). Kolom dari langkah yang belum diisi diekspor kosong.
+     */
+    public function scopeMasukLaporan($query)
+    {
+        $tabel = $this->getTable();
+
+        return $query->where(fn ($q) => $q->where("{$tabel}.status_pelayanan", 'selesai')
+            ->orWhere(fn ($w) => $w->where("{$tabel}.jenis_kunjungan", 'kunjungan_rumah')
+                ->where("{$tabel}.status_pelayanan", '!=', 'mangkir')
+                ->whereNotNull("{$tabel}.kader_pengukur_id")));
+    }
+
+    /**
      * Hanya kunjungan di posyandu kunjungan TERAKHIR sasaran pada bulan itu (aturan penempatan
      * S/D, keputusan pengguna): anak yang dilayani di A lalu di B pada bulan yang sama hanya
      * masuk ekspor B, agar tidak tercatat dua kali di e-PPGBM.

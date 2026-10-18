@@ -138,7 +138,8 @@ class DashboardService
 
     /**
      * D per posyandu dengan penempatan yang SAMA dengan S (keputusan pengguna): sasaran dihitung
-     * datang di posyandu penempatannya bila punya kunjungan SELESAI di posyandu itu bulan ini.
+     * datang di posyandu penempatannya bila punya kunjungan yang masuk laporan (selesai, atau kunjungan
+     * rumah yang sudah diukur; lihat scopeMasukLaporan) di posyandu itu bulan ini.
      * Anak yang dilayani di A lalu di B pada bulan yang sama dihitung di B saja, sehingga D/S per
      * posyandu tidak melebihi 100%. Kunjungan sasaran yang dihapus SESUDAHNYA (pindah, meninggal)
      * tetap dihitung, karena kunjungannya memang terjadi; data dobel tidak pernah dihitung (syarat).
@@ -154,7 +155,7 @@ class DashboardService
         $selesai = [];
         $query->withoutGlobalScope('posyandu_tenant')
             ->join('jadwal_posyandus as jp', 'jp.id', '=', "{$tabel}.jadwal_posyandu_id")
-            ->where("{$tabel}.status_pelayanan", 'selesai')
+            ->masukLaporan()
             ->whereMonth($kolomTanggal, $bulan)
             ->whereYear($kolomTanggal, $tahun)
             ->toBase()

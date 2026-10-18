@@ -44,7 +44,7 @@ class BumilAncExport extends StringValueBinder implements FromQuery, ShouldAutoS
             ])
             ->whereMonth('tanggal_anc', $this->bulan)
             ->whereYear('tanggal_anc', $this->tahun)
-            ->where('status_pelayanan', 'selesai')
+            ->masukLaporan()
             ->terakhirDiBulan((int) $this->bulan, (int) $this->tahun)
             // Data dobel tidak diekspor; sasaran pindah/meninggal sesudahnya tetap.
             ->whereHas('ibuHamil', fn ($q) => $q->withTrashed()->withoutGlobalScope('posyandu_tenant')->where(fn ($w) => $w->whereNull('alasan_hapus')->orWhere('alasan_hapus', '!=', 'dobel')));
